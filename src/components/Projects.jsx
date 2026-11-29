@@ -1,185 +1,11 @@
 import React, { useRef, useState, useEffect, useMemo } from 'react';
-import { ExternalLink, BrainCircuit, GraduationCap, Ship, ShoppingBag, Atom, BookOpen, Cpu, Terminal, GitBranch, Shield, Volume2, Code, X, ArrowUpRight, Layers } from 'lucide-react';
+import { ExternalLink, Atom, GitBranch, X, ArrowUpRight, Layers, Lock } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import AbyssLogicLab from './AbyssLogicLab';
 
-const projects = [
-  {
-    title: "ABYSS (Logic Lab)",
-    category: ['web', '3d'],
-    summary: "Interactive 3D science & maths lab running at 60 FPS in the browser.",
-    desc: [
-      "Engineered a WebGL-powered 3D simulation engine utilizing React Three Fiber and Three.js to render complex quantum mechanics, chemical bonding, and multivariable calculus manifolds at 60 FPS.",
-      "Programmed dynamic mesh deformation loops that compile and mutate WebGL plane geometries in real time using Three.js buffer attributes.",
-      "Integrated a symbolic math parsing and calculation system inside the React state lifecycle to parse and evaluate user-defined equations dynamically.",
-      "Offloaded CPU-intensive Monte Carlo and Markov Chain Monte Carlo (MCMC) simulations to background Web Workers to maintain frame rates.",
-      "Orchestrated a premium, dark-themed glassmorphism HUD interface using styled CSS and custom keyframe animations.",
-      "Built real-time statistical distribution graphs and convergence charts using custom HTML5 Canvas components for zero-dependency charting."
-    ],
-    tag: "React / WebGL / Web Workers",
-    branch: "main",
-    link: "https://abyss-web.s3.ap-south-1.amazonaws.com/index.html",
-    icon: Atom
-  },
-  {
-    title: "NetWire (VPN & Security Shield)",
-    category: ['android', 'systems'],
-    summary: "Android VPN that captures and analyses network packets in native C++.",
-    desc: [
-      "Engineered a high-performance C++ packet capture service integrated with Android’s VpnService API using the Java Native Interface (JNI).",
-      "Designed an asynchronous packet capture loop on a dedicated POSIX thread reading directly from the virtual TUN interface file descriptor.",
-      "Implemented raw IPv4, TCP, and UDP packet header parsers in native C++ to extract packet sizes, ports, and target IP addresses.",
-      "Optimized JNI boundary crossings by implementing a packet batching buffer to reduce CPU overhead and eliminate native memory leaks.",
-      "Developed a custom binary exporter implementing the PCAPNG file format specifications, allowing seamless analysis in Wireshark.",
-      "Sandboxed the CyberChef utility inside Jetpack Compose using WebViewAssetLoader to provide a secure offline cryptographic suite."
-    ],
-    tag: "Kotlin / C++ / JNI / Android",
-    branch: "main",
-    link: "https://play.google.com/store/apps/details?id=com.abyss.netwire",
-    icon: Shield
-  },
-  {
-    title: "TextSpeechAI (Offline AI Reader)",
-    category: ['android', 'ai'],
-    summary: "Private document reader with on-device LLM and text-to-speech.",
-    desc: [
-      "Architected a private, offline AI document reader integrating llama.cpp and Sherpa-ONNX via JNI for local LLM and speech synthesis.",
-      "Developed a reactive document processing pipeline using PDFBox Android and Kotlin Flows on background IO thread dispatchers.",
-      "Built a TTS audio manager feeding PCM float buffers to Android AudioTrack with sentence highlight tracking and playback controls.",
-      "Created a background asset-management system using Android WorkManager and OkHttp to download and verify multi-gigabyte models.",
-      "Authored a thread-safe extraction layer using Apache Commons Compress to decompress bz2 and zip voice archives on-device."
-    ],
-    tag: "Kotlin / ONNX / Llama.cpp",
-    branch: "main",
-    link: "https://github.com/Gaurav31U",
-    icon: Volume2
-  },
-  {
-    title: "GPT-2 Inference Engine",
-    category: ['ai', 'systems'],
-    summary: "GPT-2 transformer inference written from scratch in C++ with OpenMP.",
-    desc: [
-      "Built a zero-dependency GPT-2 transformer decoder inference engine in C++ from scratch, implementing custom neural network layers.",
-      "Designed and coded a Multi-Head Attention (MHA) module implementing scaled dot-product attention, causal masking, and Softmax.",
-      "Optimized inference speed by parallelizing matrix computations and tensor operations using OpenMP multi-threaded compiler directives.",
-      "Developed an autoregressive text generation loop incorporating temperature scaling, Top-K filtering, and discrete multinomial sampling.",
-      "Engineered a Byte-Pair Encoding (BPE) SimpleTokenizer in C++ with a greedy longest-match lookup algorithm to encode/decode prompts."
-    ],
-    tag: "Modern C++ / OpenMP / AI",
-    branch: "main",
-    link: "https://github.com/Gaurav31U/LLM-using-Cplusplus",
-    icon: Code
-  },
-  {
-    title: "GyanDrishti",
-    category: ['android', '3d'],
-    summary: "Educational Android app with immersive 3D lessons, billing and analytics.",
-    desc: [
-      "Architected and deployed a modern Android educational platform delivering immersive 3D lesson content using a hardware-accelerated WebView implementation with Three.js.",
-      "Engineered a custom network proxy and local file caching system to intercept and cache 3D assets, significantly reducing network latency.",
-      "Developed a dynamic, premium UI/UX using Jetpack Compose, featuring an animated search system and custom dark-themed design system.",
-      "Built a custom analytics engine to track user engagement, visualizing learning distribution through animated Compose Canvas charts.",
-      "Integrated Google AdMob, Google Play Billing, and Firebase (Auth, Firestore) for secure real-time data sync and monetization."
-    ],
-    tag: "Kotlin / Jetpack Compose",
-    branch: "prod",
-    link: "https://play.google.com/store/apps/details?id=com.abyss.gyandrishti",
-    icon: BrainCircuit
-  },
-  {
-    title: "QuizOcean",
-    category: ['android'],
-    summary: "Quiz & IQ-test app with live leaderboards, OTP auth and subscriptions.",
-    desc: [
-      "Architected a comprehensive educational Android application using Kotlin and Jetpack Compose with a clean MVVM architecture.",
-      "Engineered a robust backend infrastructure using Firebase Firestore and Auth, implementing secure OTP verification with custom rate-limiting.",
-      "Developed an offline-first experience utilizing a custom network monitoring service to gracefully handle connectivity states.",
-      "Integrated complex mathematical formula rendering using JLaTeXMath and implemented logic for standardized IQ tests.",
-      "Implemented a highly scalable, paginated real-time leaderboard using Firestore to optimize read operations.",
-      "Monetized the application by integrating Google Play Billing for premium subscriptions and Google AdMob."
-    ],
-    tag: "Kotlin / Firebase",
-    branch: "stable",
-    link: "https://play.google.com/store/apps/details?id=com.abyss.quizocean",
-    icon: GraduationCap
-  },
-  {
-    title: "JEE Mock Test Series",
-    category: ['android'],
-    summary: "Timed JEE exam simulator with LaTeX rendering and performance analytics.",
-    desc: [
-      "Developed a feature-rich, native Android application in Kotlin designed to simulate the Joint Entrance Examination (JEE) with a real-time 3-hour countdown.",
-      "Integrated Firebase Firestore via the DAO pattern and Kotlin Coroutines for real-time synchronization of dynamic mock tests.",
-      "Incorporated a LaTeX formatter library (MathRenderer) to accurately render complex mathematical and chemical equations.",
-      "Engineered a performance analysis module calculating subject-wise marks, accuracy tracking, and comprehensive solution reviews.",
-      "Built a modern, edge-to-edge UI using Material 3, DataBinding, Navigation Component, and optimized RecyclerViews."
-    ],
-    tag: "Kotlin / Android",
-    branch: "v1.2",
-    link: "https://github.com/Gaurav31U/Android-Application-Mocktest",
-    icon: BookOpen
-  },
-  {
-    title: "ArtStock",
-    category: ['web', 'backend'],
-    summary: "Art marketplace connecting artists and buyers, with full observability stack.",
-    desc: [
-      "Developed a comprehensive e-commerce platform using Django and Python to connect artists with buyers, featuring role-based access controls.",
-      "Engineered the underlying database schema using Django ORM and SQLite to handle complex relationships between Artists, Customers, Artworks, and Orders.",
-      "Integrated image processing capabilities using Pillow to manage and optimize user-uploaded artwork efficiently.",
-      "Containerized the application infrastructure using Docker and Docker Compose, streamlining the deployment environment.",
-      "Established a robust observability pipeline by deploying Prometheus, Grafana, and Loki for real-time performance monitoring."
-    ],
-    tag: "Python / Django / Docker",
-    branch: "main",
-    link: "https://github.com/Gaurav31U/Django-ArtStock-Website",
-    icon: ShoppingBag
-  },
-  {
-    title: "WaterWays",
-    category: ['web', 'backend'],
-    summary: "Cruise booking & management platform on Spring Boot, MySQL and Redis.",
-    desc: [
-      "Developed a comprehensive cruise management web application using Java and Spring Boot, implementing an MVC/MVVM architecture.",
-      "Designed a robust MySQL database schema; enforced strict ACID properties utilizing Spring's @Transactional annotations.",
-      "Containerized the entire application ecosystem using Docker Compose with the Java backend, Redis for caching, and Prometheus/Grafana.",
-      "Engineered role-based administrative and user portals using Thymeleaf, implementing complex SQL queries for dynamic search functionalities."
-    ],
-    tag: "Java / Spring Boot",
-    branch: "main",
-    link: "https://github.com/Gaurav31U/WaterWays-Java-Spring-Boot-Project-DBMS",
-    icon: Ship
-  },
-  {
-    title: "MLP Classifier from Scratch",
-    category: ['ai'],
-    summary: "Neural-network classifier built without ML frameworks.",
-    desc: [
-      "A highly optimized Multi-Layer Perceptron (MLP) machine learning classifier implemented entirely from scratch without high-level ML wrappers.",
-      "Designed for deep understanding of backpropagation, gradient descent, and neural network architectures."
-    ],
-    tag: "Python / NumPy",
-    branch: "legacy",
-    link: "https://github.com/Gaurav31U/Multilayer-Perceptron-Classifier-using-Python",
-    icon: Cpu
-  },
-  {
-    title: "Core Software Reconstructions",
-    category: ['systems', 'backend'],
-    summary: "HTTP server, Git, Redis, DNS, SQLite & BitTorrent rebuilt in C++.",
-    desc: [
-      "Deep-dive systems engineering reconstructing industry-standard software from scratch in C++.",
-      "Implementations include: HTTP Server, Git, Redis, DNS Server, SQLite, and BitTorrent.",
-      "Focuses on low-level networking, custom parsers, state management, and multi-threading."
-    ],
-    tag: "Modern C++ / Architecture",
-    branch: "dev",
-    link: "https://github.com/Gaurav31U/Http-Server-using-Cpp",
-    icon: Terminal
-  }
-];
+import { projects } from './projectsData';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -189,6 +15,7 @@ const filters = [
   { id: 'web', label: 'Web' },
   { id: 'backend', label: 'Backend' },
   { id: 'ai', label: 'AI / ML' },
+  { id: 'games', label: 'Games' },
   { id: '3d', label: '3D / WebGL' },
   { id: 'systems', label: 'Systems' },
 ];
@@ -197,7 +24,7 @@ const linkLabel = (link) =>
   link.includes('play.google.com') ? 'PLAY STORE' :
   link.includes('amazonaws.com') ? 'LIVE DEMO' : 'VIEW SOURCE';
 
-const isLive = (link) => link.includes('play.google.com') || link.includes('amazonaws.com');
+const isLive = (link) => Boolean(link) && (link.includes('play.google.com') || link.includes('amazonaws.com'));
 
 // Subtle 3D tilt that follows the pointer
 const handleTilt = (e) => {
@@ -243,9 +70,11 @@ const ProjectModal = ({ project, onClose, onLaunchLab }) => {
           {project.desc.map((b, i) => <li key={i}>{b}</li>)}
         </ul>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '26px' }}>
-          <a href={project.link} target="_blank" rel="noopener noreferrer" className="glow-btn primary">
-            <ExternalLink size={16} style={{ marginRight: '10px' }} /> {linkLabel(project.link)}
-          </a>
+          {project.link && (
+            <a href={project.link} target="_blank" rel="noopener noreferrer" className="glow-btn primary">
+              <ExternalLink size={16} style={{ marginRight: '10px' }} /> {linkLabel(project.link)}
+            </a>
+          )}
           {project.title.includes('ABYSS') && (
             <button onClick={onLaunchLab} className="glow-btn">
               <Atom size={16} style={{ marginRight: '10px' }} /> LAUNCH LAB
@@ -354,15 +183,19 @@ const Projects = () => {
 
               <div className="proj-card-footer">
                 <span className="proj-open"><Layers size={14} /> Case study</span>
-                <a
-                  href={proj.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="proj-link"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {linkLabel(proj.link)} <ArrowUpRight size={14} />
-                </a>
+                {proj.link ? (
+                  <a
+                    href={proj.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="proj-link"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {linkLabel(proj.link)} <ArrowUpRight size={14} />
+                  </a>
+                ) : (
+                  <span className="proj-link"><Lock size={12} /> PRIVATE REPO</span>
+                )}
               </div>
             </article>
           );

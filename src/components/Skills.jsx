@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { Code, Server, Layout, Database } from 'lucide-react';
+import TechGraph from './TechGraph';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -73,6 +74,8 @@ const Skills = () => {
           <span className="text-gradient">ENGINEERING CORE</span>
         </h2>
       </div>
+
+      <TechGraph />
 
       <div className="bento-grid skills-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
         {skillGroups.map((group, idx) => (
