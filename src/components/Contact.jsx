@@ -15,7 +15,12 @@ const budgets = ['< $500', '$500 – $2k', '$2k – $5k', '$5k+', 'Not sure yet'
 const timelines = ['ASAP', '2–4 weeks', '1–3 months', 'Flexible'];
 
 const useIstClock = () => {
-  const fmt = () => new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+  const fmt = () =>
+    new Date().toLocaleTimeString('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   const [time, setTime] = useState(fmt);
   useEffect(() => {
     const id = setInterval(() => setTime(fmt()), 30000);
@@ -31,11 +36,10 @@ const Contact = () => {
   const [timeline, setTimeline] = useState('');
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [copied, setCopied] = useState(false);
-  const [status, setStatus] = useState('idle'); // idle | sending | success | error | mailto
+  const [status, setStatus] = useState('idle');
   const honeypot = useRef(null);
   const istTime = useIstClock();
 
-  // "Request this" buttons in Services preselect a project type
   useEffect(() => {
     const onSelect = (e) => setTypes((prev) => (prev.includes(e.detail) ? prev : [...prev, e.detail]));
     window.addEventListener('select-service', onSelect);
@@ -43,17 +47,20 @@ const Contact = () => {
   }, []);
 
   useGSAP(() => {
-    gsap.fromTo('.reveal-title-contact', { y: 50, opacity: 0 }, {
-      y: 0, opacity: 1, duration: 0.8, ease: 'power3.out',
-      scrollTrigger: { trigger: '.reveal-title-contact', start: 'top 90%' },
-    });
-    gsap.fromTo('.contact-col', { y: 40, opacity: 0 }, {
-      y: 0, opacity: 1, duration: 0.7, stagger: 0.15, ease: 'power3.out',
-      scrollTrigger: { trigger: '.contact-grid', start: 'top 85%' },
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    gsap.from('.contact-col', {
+      y: 14,
+      duration: 0.5,
+      stagger: 0.08,
+      ease: 'power2.out',
+      clearProps: 'transform',
+      scrollTrigger: { trigger: '.contact-grid', start: 'top 88%', once: true },
     });
   }, { scope: compRef });
 
-  const toggleType = (t) => setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+  const toggleType = (t) =>
+    setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
   const update = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const copyEmail = async () => {
@@ -69,7 +76,7 @@ const Contact = () => {
   const openMailto = () => {
     const subject = `Project inquiry${types.length ? ` — ${types.join(', ')}` : ''}${form.name ? ` from ${form.name}` : ''}`;
     const body = [
-      `Hi Gaurav,`,
+      'Hi Gaurav,',
       '',
       form.message,
       '',
@@ -85,14 +92,20 @@ const Contact = () => {
 
   const resetForm = () => {
     setForm({ name: '', email: '', message: '' });
-    setTypes([]); setBudget(''); setTimeline('');
+    setTypes([]);
+    setBudget('');
+    setTimeline('');
     setStatus('idle');
   };
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    if (honeypot.current?.value) return; // bot filled the hidden field
-    if (!isGoogleFormConfigured()) { openMailto(); setStatus('mailto'); return; }
+    if (honeypot.current?.value) return;
+    if (!isGoogleFormConfigured()) {
+      openMailto();
+      setStatus('mailto');
+      return;
+    }
     setStatus('sending');
     try {
       await submitToGoogleForm({
@@ -111,188 +124,401 @@ const Contact = () => {
 
   return (
     <section id="contact" className="section" ref={compRef}>
-      <div className="reveal-title-contact" style={{ marginBottom: '3rem' }}>
-        <h2 className="section-title" style={{ margin: 0 }}>
-          <span className="section-num">08 —</span>
-          <span className="text-gradient">LET'S WORK TOGETHER</span>
-        </h2>
-        <p className="section-lead">Tell me a little about your project. You'll get a reply with questions, a rough plan and an estimate.</p>
+      <div className="section-header reveal-title-contact">
+        <h2 className="section-title">Start a Project</h2>
+        <p className="section-lead">
+          Share a brief overview of what you&apos;re building. You&apos;ll get a reply with technical questions, a practical plan, and an estimate.
+        </p>
       </div>
 
       <div className="contact-grid">
-        <aside className="contact-col card-cyber contact-info">
+        <aside className="contact-col surface-panel contact-info">
           <div>
-            <div className="availability-badge" style={{ marginBottom: '22px' }}>
-              <span className="status-dot" /> Taking new projects
+            <div className="availability-badge" style={{ marginBottom: '20px' }}>
+              <span className="status-dot" aria-hidden="true" /> Taking new projects
             </div>
-            <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.6rem', fontWeight: 600, lineHeight: 1.25, marginBottom: '14px' }}>
-              Have an idea, a deadline, or a bug that won't die?
+            <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.25, marginBottom: '12px' }}>
+              Have a product roadmap, a 3D concept, or a performance bottleneck?
             </h3>
-            <p style={{ color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-              I work with startups, small businesses and individuals worldwide on web, Android, backend and AI projects.
+            <p style={{ color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+              I partner with founders, teams, and startups worldwide across web, Android, backend microservices, and WebGL simulations.
             </p>
           </div>
 
           <ul className="contact-facts">
-            <li><Clock size={16} color="var(--accent-green)" /> Replies within 24 hours</li>
-            <li><MapPin size={16} color="var(--accent-cyan)" /> India · IST (UTC+5:30) · it's {istTime} here</li>
+            <li>
+              <Clock size={16} color="var(--accent-green)" aria-hidden="true" />
+              <span>Replies within 24 hours</span>
+            </li>
+            <li className="tabular-nums">
+              <MapPin size={16} color="var(--accent-cyan)" aria-hidden="true" />
+              <span>India · IST (UTC+5:30) · {istTime} local</span>
+            </li>
           </ul>
 
           <div className="contact-email">
-            <Mail size={18} color="var(--accent-cyan)" />
+            <Mail size={18} color="var(--accent-cyan)" aria-hidden="true" />
             <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-            <button onClick={copyEmail} aria-label="Copy email address" className="contact-copy">
-              {copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}
+            <button type="button" onClick={copyEmail} aria-label="Copy email address" className="contact-copy">
+              {copied ? (
+                <>
+                  <Check size={14} aria-hidden="true" /> Copied
+                </>
+              ) : (
+                <>
+                  <Copy size={14} aria-hidden="true" /> Copy
+                </>
+              )}
             </button>
           </div>
 
           <div style={{ display: 'flex', gap: '12px' }}>
-            <a href="https://github.com/Gaurav31U" target="_blank" rel="noopener noreferrer" className="glow-icon-btn" aria-label="GitHub"><FaGithub size={18} /></a>
-            <a href="https://linkedin.com/in/gaurav31u" target="_blank" rel="noopener noreferrer" className="glow-icon-btn" aria-label="LinkedIn"><FaLinkedin size={18} /></a>
+            <a href="https://github.com/Gaurav31U" target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label="GitHub">
+              <FaGithub size={18} aria-hidden="true" />
+            </a>
+            <a href="https://linkedin.com/in/gaurav31u" target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label="LinkedIn">
+              <FaLinkedin size={18} aria-hidden="true" />
+            </a>
           </div>
         </aside>
 
         {status === 'success' ? (
-          <div className="contact-col card-cyber contact-form contact-success" role="status" aria-live="polite">
-            <div className="success-icon"><CheckCircle2 size={34} /></div>
-            <h3>Brief received{form.name ? `, ${form.name.split(' ')[0]}` : ''}!</h3>
-            <p>Thanks for reaching out. I'll review your project and reply to <strong>{form.email}</strong> within 24 hours.</p>
-            <button type="button" className="glow-btn" onClick={resetForm}>SEND ANOTHER BRIEF</button>
+          <div className="contact-col surface-panel contact-form contact-success" role="status" aria-live="polite">
+            <div className="success-icon">
+              <CheckCircle2 size={32} aria-hidden="true" />
+            </div>
+            <h3>Brief received{form.name ? `, ${form.name.split(' ')[0]}` : ''}.</h3>
+            <p>
+              Thanks for reaching out. I&apos;ll review your project details and reply to <strong>{form.email}</strong> within 24 hours.
+            </p>
+            <button type="button" className="btn-action" onClick={resetForm}>
+              Send Another Brief
+            </button>
           </div>
         ) : (
-        <form className="contact-col card-cyber contact-form" onSubmit={onSubmit}>
-          {/* Honeypot: hidden from people, bots tend to fill it */}
-          <input ref={honeypot} type="text" name="company_website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hp-field" />
-          <fieldset>
-            <legend>What do you need?</legend>
-            <div className="chip-row">
-              {projectTypes.map((t) => (
-                <button type="button" key={t} className={`chip ${types.includes(t) ? 'active' : ''}`} aria-pressed={types.includes(t)} onClick={() => toggleType(t)}>
-                  {t}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <form className="contact-col surface-panel contact-form" onSubmit={onSubmit}>
+            <input ref={honeypot} type="text" name="company_website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hp-field" />
 
-          <div className="form-row">
             <fieldset>
-              <legend>Budget</legend>
+              <legend>What do you need?</legend>
               <div className="chip-row">
-                {budgets.map((b) => (
-                  <button type="button" key={b} className={`chip ${budget === b ? 'active' : ''}`} aria-pressed={budget === b} onClick={() => setBudget(budget === b ? '' : b)}>
-                    {b}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>Timeline</legend>
-              <div className="chip-row">
-                {timelines.map((t) => (
-                  <button type="button" key={t} className={`chip ${timeline === t ? 'active' : ''}`} aria-pressed={timeline === t} onClick={() => setTimeline(timeline === t ? '' : t)}>
+                {projectTypes.map((t) => (
+                  <button
+                    type="button"
+                    key={t}
+                    className={`chip ${types.includes(t) ? 'active' : ''}`}
+                    aria-pressed={types.includes(t)}
+                    onClick={() => toggleType(t)}
+                  >
                     {t}
                   </button>
                 ))}
               </div>
             </fieldset>
-          </div>
 
-          <div className="form-row">
-            <label className="field">
-              <span>Your name</span>
-              <input required value={form.name} onChange={update('name')} placeholder="Jane Doe" autoComplete="name" />
+            <div className="form-row">
+              <fieldset>
+                <legend>Budget</legend>
+                <div className="chip-row">
+                  {budgets.map((b) => (
+                    <button
+                      type="button"
+                      key={b}
+                      className={`chip ${budget === b ? 'active' : ''}`}
+                      aria-pressed={budget === b}
+                      onClick={() => setBudget(budget === b ? '' : b)}
+                    >
+                      {b}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Timeline</legend>
+                <div className="chip-row">
+                  {timelines.map((t) => (
+                    <button
+                      type="button"
+                      key={t}
+                      className={`chip ${timeline === t ? 'active' : ''}`}
+                      aria-pressed={timeline === t}
+                      onClick={() => setTimeline(timeline === t ? '' : t)}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+
+            <div className="form-row">
+              <label className="field" htmlFor="contact-name">
+                <span>Your name</span>
+                <input
+                  id="contact-name"
+                  name="name"
+                  required
+                  value={form.name}
+                  onChange={update('name')}
+                  placeholder="Jane Doe…"
+                  autoComplete="name"
+                />
+              </label>
+              <label className="field" htmlFor="contact-email">
+                <span>Your email</span>
+                <input
+                  id="contact-email"
+                  name="email"
+                  required
+                  type="email"
+                  inputMode="email"
+                  spellCheck={false}
+                  value={form.email}
+                  onChange={update('email')}
+                  placeholder="jane@company.com…"
+                  autoComplete="email"
+                />
+              </label>
+            </div>
+
+            <label className="field" htmlFor="contact-message">
+              <span>Project details</span>
+              <textarea
+                id="contact-message"
+                name="message"
+                required
+                rows={5}
+                value={form.message}
+                onChange={update('message')}
+                placeholder="What are you building, who is it for, and what does success look like?…"
+              />
             </label>
-            <label className="field">
-              <span>Your email</span>
-              <input required type="email" value={form.email} onChange={update('email')} placeholder="jane@company.com" autoComplete="email" />
-            </label>
-          </div>
 
-          <label className="field">
-            <span>Project details</span>
-            <textarea required rows={5} value={form.message} onChange={update('message')} placeholder="What are you building, who is it for, and what does success look like?" />
-          </label>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-            <button type="submit" className="glow-btn primary" style={{ padding: '14px 30px' }} disabled={status === 'sending'}>
-              {status === 'sending'
-                ? <><Loader2 size={16} className="spin" style={{ marginRight: '10px' }} /> SENDING…</>
-                : <><Send size={16} style={{ marginRight: '10px' }} /> SEND PROJECT BRIEF</>}
-            </button>
-            <span className={`form-hint ${status === 'error' ? 'error' : ''}`} aria-live="polite">
-              {status === 'error' && <>Couldn't send — check your connection, or email <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</>}
-              {status === 'mailto' && 'Your email app should have opened with the brief ready to send.'}
-              {(status === 'idle' || status === 'sending') && (isGoogleFormConfigured()
-                ? 'Goes straight to my inbox. No sign-up needed.'
-                : 'Opens your email app with everything pre-filled.')}
-            </span>
-          </div>
-        </form>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+              <button type="submit" className="btn-action primary" style={{ padding: '12px 26px' }} disabled={status === 'sending'}>
+                {status === 'sending' ? (
+                  <>
+                    <Loader2 size={16} className="spin" aria-hidden="true" /> Sending…
+                  </>
+                ) : (
+                  <>
+                    <Send size={16} aria-hidden="true" /> Send Project Brief
+                  </>
+                )}
+              </button>
+              <span className={`form-hint ${status === 'error' ? 'error' : ''}`} aria-live="polite">
+                {status === 'error' && (
+                  <>
+                    Couldn&apos;t send — check your connection, or email <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+                  </>
+                )}
+                {status === 'mailto' && 'Your email app should have opened with the brief ready to send.'}
+                {(status === 'idle' || status === 'sending') &&
+                  (isGoogleFormConfigured()
+                    ? 'Delivered straight to my inbox. No sign-up required.'
+                    : 'Opens your email client with everything pre-filled.')}
+              </span>
+            </div>
+          </form>
         )}
       </div>
 
       <style>{`
-        .contact-grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 22px; align-items: stretch; }
-        .contact-info { display: flex; flex-direction: column; gap: 26px; justify-content: space-between; }
-        .contact-facts { list-style: none; display: flex; flex-direction: column; gap: 12px; color: #d5dde6; font-size: 0.92rem; }
-        .contact-facts li { display: flex; align-items: center; gap: 10px; }
+        .contact-grid {
+          display: grid;
+          grid-template-columns: 1fr 1.55fr;
+          gap: 20px;
+          align-items: stretch;
+        }
+        .contact-info {
+          display: flex;
+          flex-direction: column;
+          gap: 24px;
+          justify-content: space-between;
+        }
+        .contact-facts {
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          color: #cbd5e1;
+          font-size: 0.92rem;
+        }
+        .contact-facts li {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
         .contact-email {
-          display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-          padding: 14px 16px; border-radius: 8px;
-          border: 1px solid rgba(0, 240, 255, 0.2); background: rgba(0, 240, 255, 0.04);
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+          padding: 12px 14px;
+          border-radius: 10px;
+          border: 1px solid rgba(34, 211, 238, 0.24);
+          background: rgba(34, 211, 238, 0.05);
         }
-        .contact-email a { color: #fff; text-decoration: none; font-family: var(--font-mono); font-size: 0.9rem; word-break: break-all; }
+        .contact-email a {
+          color: var(--text-primary);
+          text-decoration: none;
+          font-family: var(--font-mono);
+          font-size: 0.88rem;
+          word-break: break-all;
+        }
         .contact-copy {
-          margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
-          background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
-          color: var(--text-secondary); border-radius: 4px; padding: 5px 10px; cursor: pointer;
-          font-family: var(--font-mono); font-size: 0.72rem;
+          margin-left: auto;
+          min-height: 36px;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid var(--card-border);
+          color: var(--text-secondary);
+          border-radius: 6px;
+          padding: 6px 12px;
+          cursor: pointer;
+          font-family: var(--font-mono);
+          font-size: 0.74rem;
+          touch-action: manipulation;
+          transition: color 0.2s ease, border-color 0.2s ease;
         }
-        .contact-copy:hover { color: #fff; border-color: var(--accent-cyan); }
-        .contact-form { display: flex; flex-direction: column; gap: 24px; }
-        .contact-form:hover { transform: none; }
-        .contact-form fieldset { border: none; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-        .contact-form legend, .field > span {
-          font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 1px;
-          color: var(--text-secondary); text-transform: uppercase; margin-bottom: 12px;
+        .contact-copy:hover {
+          color: var(--text-primary);
+          border-color: var(--accent-cyan);
         }
-        .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-        .field { display: flex; flex-direction: column; }
-        .field > span { margin-bottom: 8px; }
-        .field input, .field textarea {
-          background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 6px; padding: 12px 14px; color: #fff; font: inherit; font-size: 0.95rem;
-          transition: border-color 0.25s ease, box-shadow 0.25s ease; resize: vertical;
+        .contact-form {
+          display: flex;
+          flex-direction: column;
+          gap: 22px;
         }
-        .field input::placeholder, .field textarea::placeholder { color: #55606d; }
-        .field input:focus, .field textarea:focus {
-          outline: none; border-color: var(--accent-cyan); box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.12);
+        .contact-form fieldset {
+          border: none;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          min-width: 0;
         }
-        .form-hint { color: var(--text-secondary); font-size: 0.82rem; }
-        .form-hint.error { color: #ff6b81; }
-        .form-hint a { color: var(--accent-cyan); }
-        .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-        .glow-btn:disabled { opacity: 0.7; cursor: wait; transform: none; }
-        .spin { animation: rotate 1s linear infinite; }
-        .contact-success { align-items: center; justify-content: center; text-align: center; min-height: 420px; }
-        .contact-success h3 { font-family: var(--font-heading); font-size: 1.8rem; font-weight: 600; }
-        .contact-success p { color: var(--text-secondary); max-width: 440px; line-height: 1.7; }
-        .contact-success strong { color: #fff; }
+        .contact-form legend,
+        .field > span {
+          font-family: var(--font-mono);
+          font-size: 0.72rem;
+          letter-spacing: 0.05em;
+          color: var(--text-secondary);
+          text-transform: uppercase;
+          margin-bottom: 10px;
+        }
+        .chip-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .form-row {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 18px;
+        }
+        .field {
+          display: flex;
+          flex-direction: column;
+        }
+        .field > span {
+          margin-bottom: 8px;
+        }
+        .field input,
+        .field textarea {
+          background: rgba(255, 255, 255, 0.025);
+          border: 1px solid var(--card-border);
+          border-radius: 8px;
+          padding: 12px 14px;
+          color: var(--text-primary);
+          font: inherit;
+          font-size: 0.95rem;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+          resize: vertical;
+        }
+        .field input::placeholder,
+        .field textarea::placeholder {
+          color: #64748b;
+        }
+        .field input:focus,
+        .field textarea:focus {
+          outline: none;
+          border-color: var(--accent-cyan);
+          box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
+        }
+        .form-hint {
+          color: var(--text-secondary);
+          font-size: 0.84rem;
+        }
+        .form-hint.error {
+          color: #fb7185;
+        }
+        .form-hint a {
+          color: var(--accent-cyan);
+        }
+        .hp-field {
+          position: absolute;
+          left: -9999px;
+          width: 1px;
+          height: 1px;
+          opacity: 0;
+        }
+        .btn-action:disabled {
+          opacity: 0.7;
+          cursor: wait;
+          transform: none;
+        }
+        .spin {
+          animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .contact-success {
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+          min-height: 420px;
+        }
+        .contact-success h3 {
+          font-family: var(--font-heading);
+          font-size: 1.7rem;
+          font-weight: 700;
+        }
+        .contact-success p {
+          color: var(--text-secondary);
+          max-width: 44ch;
+          line-height: 1.65;
+        }
+        .contact-success strong {
+          color: var(--text-primary);
+        }
         .success-icon {
-          width: 72px; height: 72px; border-radius: 50%;
-          display: flex; align-items: center; justify-content: center; color: #030303;
-          background: linear-gradient(135deg, var(--accent-green), var(--accent-cyan));
-          box-shadow: 0 0 40px rgba(0, 255, 156, 0.4);
-          animation: successPop 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+          width: 68px;
+          height: 68px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #05130e;
+          background: var(--accent-emerald);
+          box-shadow: 0 0 32px rgba(16, 185, 129, 0.4);
         }
-        @keyframes successPop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         @media (max-width: 900px) {
-          .contact-grid { grid-template-columns: 1fr; }
-          .form-row { grid-template-columns: 1fr; }
+          .contact-grid {
+            grid-template-columns: 1fr;
+          }
+          .form-row {
+            grid-template-columns: 1fr;
+          }
         }
         @media (max-width: 480px) {
-          .contact-form, .contact-info { padding: 22px !important; }
+          .contact-form,
+          .contact-info {
+            padding: 20px !important;
+          }
         }
       `}</style>
     </section>

@@ -6,122 +6,101 @@ import { useGSAP } from '@gsap/react';
 
 gsap.registerPlugin(ScrollTrigger);
 
+const achievements = [
+  {
+    metric: '1775',
+    title: 'Codeforces Expert',
+    desc: 'Peak competitive programming rating achieved across rated contests.',
+    icon: Trophy,
+    color: 'var(--accent-green)',
+  },
+  {
+    metric: '#81',
+    title: 'Global Contest Rank',
+    desc: 'Rank 81 in Codeforces Round 1077 (Div. 2) among thousands of contestants.',
+    icon: Star,
+    color: 'var(--accent-cyan)',
+  },
+  {
+    metric: '2000+',
+    title: 'Algorithmic Problems',
+    desc: 'Solved 1,700+ problems on LeetCode and competitive judges with optimal complexity.',
+    icon: Target,
+    color: 'var(--accent-amber)',
+  },
+];
+
 const Achievements = () => {
   const compRef = useRef(null);
 
-  const achievements = [
-    { 
-      metric: "1775", 
-      title: "CODEFORCES EXPERT", 
-      desc: "Max rating achieved in competitive programming platforms",
-      icon: <Trophy size={16} color="var(--accent-green)" /> 
-    },
-    { 
-      metric: "#81", 
-      title: "GLOBAL RANK", 
-      desc: "Rank 81 in Codeforces Round 1077 (Div. 2) out of thousands of participants",
-      icon: <Star size={16} color="var(--accent-cyan)" /> 
-    },
-    { 
-      metric: "2000+", 
-      title: "ALGORITHMIC PROBLEMS", 
-      desc: "Solved 1700+ problems on LeetCode & others with optimal time complexity",
-      icon: <Target size={16} color="var(--accent-purple)" /> 
-    }
-  ];
-
   useGSAP(() => {
-    gsap.fromTo('.reveal-title-ach', 
-      { y: 50, opacity: 0 },
-      {
-        y: 0,
-        opacity: 1,
-        duration: 0.8,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.reveal-title-ach',
-          start: 'top 90%',
-          toggleActions: "play none none none"
-        }
-      }
-    );
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    // Count-up animation for the numeric part of each metric (e.g. "#81", "2000+")
-    gsap.utils.toArray('.ach-count').forEach((el) => {
-      const [, prefix, num, suffix] = el.dataset.value.match(/^(\D*)(\d+)(\D*)$/) || [];
-      if (!num) return;
-      const counter = { v: 0 };
-      gsap.to(counter, {
-        v: Number(num), duration: 1.8, ease: 'power2.out',
-        scrollTrigger: { trigger: el, start: 'top 90%' },
-        onUpdate: () => { el.textContent = `${prefix}${Math.round(counter.v)}${suffix}`; },
-      });
+    gsap.from('.ach-metric-card', {
+      y: 14,
+      duration: 0.5,
+      stagger: 0.08,
+      ease: 'power2.out',
+      clearProps: 'transform',
+      scrollTrigger: { trigger: '.ach-grid', start: 'top 88%', once: true },
     });
-
-    gsap.fromTo('.ach-metric-card',
-      { y: 30, opacity: 0 },
-      {
-        y: 0,
-        opacity: 1,
-        duration: 0.8,
-        stagger: 0.15,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.ach-grid',
-          start: 'top 85%',
-          toggleActions: "play none none none"
-        }
-      }
-    );
   }, { scope: compRef });
 
   return (
     <section id="achievements" className="section" ref={compRef}>
-      <div className="reveal-title-ach" style={{ marginBottom: '4rem' }}>
-         <h2 className="section-title" style={{ margin: 0 }}>
-           <span className="section-num">07 —</span>
-           <span className="text-gradient">ACHIEVEMENTS</span>
-         </h2>
+      <div className="section-header reveal-title-ach">
+        <h2 className="section-title">Competitive Programming &amp; Milestones</h2>
+        <p className="section-lead">
+          Algorithmic speed and problem-solving rigor tested in global rated competitions.
+        </p>
       </div>
-      
-      <div className="ach-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
-        {achievements.map((ach, i) => (
-          <div 
-            key={i} 
-            className="card-cyber ach-metric-card" 
-            style={{ padding: '40px', display: 'flex', flexDirection: 'column', gap: '15px', justifyContent: 'space-between' }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+
+      <div className="ach-grid">
+        {achievements.map((ach) => {
+          const Icon = ach.icon;
+          return (
+            <div
+              key={ach.title}
+              className="surface-panel ach-metric-card"
+              style={{ padding: '32px', display: 'flex', flexDirection: 'column', gap: '14px', justifyContent: 'space-between' }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {ach.icon}
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>
+                <Icon size={17} color={ach.color} aria-hidden="true" />
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                   {ach.title}
                 </span>
               </div>
-            </div>
-            
-            <div style={{ margin: '15px 0' }}>
-              <div className="ach-count" data-value={ach.metric} style={{
-                fontSize: '4rem',
-                fontFamily: 'var(--font-heading)', 
-                fontWeight: '700', 
-                color: '#fff', 
-                lineHeight: '1', 
-                letterSpacing: '-2px',
-                background: 'linear-gradient(to right, #fff, var(--text-secondary))',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent'
-              }}>
+
+              <div
+                className="ach-count tabular-nums"
+                data-value={ach.metric}
+                style={{
+                  fontSize: 'clamp(2.6rem, 4vw, 3.6rem)',
+                  fontFamily: 'var(--font-heading)',
+                  fontWeight: 800,
+                  color: 'var(--text-primary)',
+                  lineHeight: 1.05,
+                  letterSpacing: '-0.03em',
+                }}
+              >
                 {ach.metric}
               </div>
-            </div>
 
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', lineHeight: '1.5', margin: 0 }}>
-              {ach.desc}
-            </p>
-          </div>
-        ))}
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+                {ach.desc}
+              </p>
+            </div>
+          );
+        })}
       </div>
+
+      <style>{`
+        .ach-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 20px;
+        }
+      `}</style>
     </section>
   );
 };

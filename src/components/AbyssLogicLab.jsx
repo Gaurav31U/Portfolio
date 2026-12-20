@@ -21,7 +21,7 @@ const evaluateMathExpression = (expr, x, y, t) => {
     const fn = new Function('x', 'y', 't', `try { return ${cleanExpr}; } catch(e) { return 0; }`);
     const val = fn(x, y, t);
     return isNaN(val) ? 0 : val;
-  } catch (err) {
+  } catch {
     return 0;
   }
 };
@@ -75,21 +75,36 @@ export default function AbyssLogicLab({ onClose }) {
   const [equation, setEquation] = useState('sin(sqrt(x*x + y*y) - t) * 0.8');
   const [speed, setSpeed] = useState(1.2);
   const [amplitude, setAmplitude] = useState(1.0);
-  const [accentColor, setAccentColor] = useState('#00f0ff');
-  const [isWavePaused, setIsWavePaused] = useState(false);
+  const [accentColor, setAccentColor] = useState('#22d3ee');
+  const [isWavePaused, setIsWavePaused] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [onClose]);
 
   // Preset Formulas
   const wavePresets = [
-    { name: 'Quantum Ripple', eq: 'sin(sqrt(x*x + y*y) - t) * 0.8', color: '#00f0ff' },
-    { name: 'Interference Pattern', eq: '(sin(x - t) + cos(y - t)) * 0.5', color: '#00ff9c' },
-    { name: 'Calculus Manifold', eq: 'cos(x/2) * sin(y/2) * sin(t) * 1.2', color: '#8b5cf6' },
-    { name: 'Decaying Wave', eq: 'sin(x - t) * cos(y - t) * exp(-0.05 * (x*x + y*y)) * 1.5', color: '#ec4899' }
+    { name: 'Quantum Ripple', eq: 'sin(sqrt(x*x + y*y) - t) * 0.8', color: '#22d3ee' },
+    { name: 'Interference Pattern', eq: '(sin(x - t) + cos(y - t)) * 0.5', color: '#34d399' },
+    { name: 'Calculus Manifold', eq: 'cos(x/2) * sin(y/2) * sin(t) * 1.2', color: '#f59e0b' },
+    { name: 'Decaying Wave', eq: 'sin(x - t) * cos(y - t) * exp(-0.05 * (x*x + y*y)) * 1.5', color: '#38bdf8' }
   ];
 
   // --- CALCULUS APPROXIMATOR STATES ---
   const [calcFunc, setCalcFunc] = useState('sin(x) + 1.5');
-  const [intervalA, setIntervalA] = useState(-3);
-  const [intervalB, setIntervalB] = useState(3);
+  const intervalA = -3;
+  const intervalB = 3;
   const [partitions, setPartitions] = useState(12);
   const [endpointMode, setEndpointMode] = useState('mid'); // 'left' | 'mid' | 'right'
   const [secantDx, setSecantDx] = useState(0.8);
@@ -592,8 +607,8 @@ export default function AbyssLogicLab({ onClose }) {
 
 
   return (
-    <div className="lab-overlay">
-      <div className="lab-container glass">
+    <div className="lab-overlay" role="dialog" aria-modal="true" aria-label="ABYSS Logic Lab 3D Simulator" onClick={onClose}>
+      <div className="lab-container" onClick={(e) => e.stopPropagation()}>
         
         {/* TOP GLOWING HUD HEADER */}
         <div className="lab-header">
@@ -691,7 +706,7 @@ export default function AbyssLogicLab({ onClose }) {
                   </div>
                   <div className="math-telemetry-box">
                     <span className="label">Riemann Approximation</span>
-                    <span className="value" style={{ color: endpointMode === 'mid' ? 'var(--accent-cyan)' : endpointMode === 'left' ? 'var(--accent-green)' : 'var(--accent-purple)' }}>{riemannSum.toFixed(6)}</span>
+                    <span className="value" style={{ color: endpointMode === 'mid' ? 'var(--accent-cyan)' : endpointMode === 'left' ? 'var(--accent-green)' : 'var(--accent-amber)' }}>{riemannSum.toFixed(6)}</span>
                   </div>
                   <div className="math-telemetry-box">
                     <span className="label">Numerical Approximation Error</span>
@@ -818,7 +833,7 @@ export default function AbyssLogicLab({ onClose }) {
                 <div className="sidebar-group">
                   <label>ACCENT CHROMATICITY</label>
                   <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                    {['#00f0ff', '#00ff9c', '#8b5cf6', '#ec4899'].map((col) => (
+                    {['#22d3ee', '#34d399', '#f59e0b', '#38bdf8'].map((col) => (
                       <button 
                         key={col} 
                         onClick={() => setAccentColor(col)}
@@ -1041,15 +1056,16 @@ export default function AbyssLogicLab({ onClose }) {
       <style>{`
         .lab-overlay {
           position: fixed;
-          top: 0; left: 0;
-          width: 100vw; height: 100vh;
-          background: rgba(2, 2, 4, 0.96);
-          z-index: 1000;
+          inset: 0;
+          background: rgba(4, 6, 10, 0.92);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          z-index: 3100;
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 4vh 4vw;
-          animation: fadeIn 0.3s ease-out;
+          padding: 3vh 3vw;
+          overscroll-behavior: contain;
         }
         
         .lab-container {
@@ -1059,10 +1075,10 @@ export default function AbyssLogicLab({ onClose }) {
           display: flex;
           flex-direction: column;
           overflow: hidden;
-          background: rgba(6, 6, 10, 0.88);
-          border: 1px solid rgba(0, 240, 255, 0.15);
-          box-shadow: 0 0 50px rgba(0, 240, 255, 0.08);
-          border-radius: 8px;
+          background: #0b0f17;
+          border: 1px solid var(--card-border);
+          box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+          border-radius: 14px;
         }
 
         .lab-header {
@@ -1084,40 +1100,45 @@ export default function AbyssLogicLab({ onClose }) {
         }
 
         .close-btn {
-          background: transparent;
-          border: none;
+          background: rgba(255, 255, 255, 0.03);
+          border: 1px solid var(--card-border);
+          border-radius: 8px;
+          width: 40px;
+          height: 40px;
           color: var(--text-secondary);
           cursor: pointer;
-          transition: color 0.2s;
+          transition: color 0.2s ease, border-color 0.2s ease;
           display: flex;
           align-items: center;
           justify-content: center;
         }
         .close-btn:hover {
-          color: #ff5555;
+          color: #fb7185;
+          border-color: rgba(251, 113, 133, 0.45);
         }
 
         .lab-tabs {
           display: flex;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-          background: rgba(0, 0, 0, 0.2);
+          border-bottom: 1px solid var(--card-border);
+          background: rgba(255, 255, 255, 0.015);
+          overflow-x: auto;
         }
 
         .tab-btn {
-          padding: 16px 24px;
+          padding: 14px 22px;
           background: transparent;
           border: none;
           color: var(--text-secondary);
           font-family: var(--font-heading);
           font-weight: 600;
           font-size: 0.85rem;
-          letter-spacing: 0.5px;
           cursor: pointer;
           display: flex;
           align-items: center;
           gap: 10px;
+          white-space: nowrap;
           border-bottom: 2px solid transparent;
-          transition: all 0.3s ease;
+          transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
         }
 
         .tab-btn:hover {
@@ -1220,33 +1241,32 @@ export default function AbyssLogicLab({ onClose }) {
 
         .hud-btn {
           background: transparent;
-          border: 1px solid rgba(255, 255, 255, 0.15);
+          border: 1px solid rgba(226, 232, 240, 0.16);
           color: #fff;
+          min-height: 40px;
           padding: 10px 16px;
-          border-radius: 4px;
+          border-radius: 6px;
           font-family: var(--font-heading);
           font-size: 0.8rem;
           font-weight: 600;
-          letter-spacing: 0.5px;
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: all 0.3s ease;
+          transition: border-color 0.2s ease, background-color 0.2s ease;
         }
 
         .hud-btn:hover {
           border-color: var(--accent-cyan);
-          box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
-          background: rgba(0, 240, 255, 0.05);
+          background: rgba(34, 211, 238, 0.08);
         }
 
         .glow-btn-purple {
-          background: rgba(139, 92, 246, 0.1) !important;
-          border-color: var(--accent-purple) !important;
+          background: rgba(245, 158, 11, 0.1) !important;
+          border-color: var(--accent-amber) !important;
         }
         .glow-btn-purple:hover {
-          box-shadow: 0 0 15px rgba(139, 92, 246, 0.3) !important;
+          background: rgba(245, 158, 11, 0.18) !important;
         }
 
         .presets-list {

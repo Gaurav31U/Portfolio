@@ -10,42 +10,49 @@ const Footer = () => {
   const compRef = useRef(null);
 
   useGSAP(() => {
-    gsap.from('.footer-cta', {
-      scale: 0.9, opacity: 0, duration: 0.8, ease: 'back.out(1.5)', scrollTrigger: { trigger: '.footer-cta', start: 'top 90%' }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    gsap.from('.footer-cta-panel', {
+      y: 14,
+      duration: 0.5,
+      ease: 'power2.out',
+      clearProps: 'transform',
+      scrollTrigger: { trigger: '.footer-cta-panel', start: 'top 92%', once: true },
     });
   }, { scope: compRef });
 
   return (
-    <footer className="epic-footer" ref={compRef}>
-      <div className="footer-cta">
-        <h1 className="epic-text">
-          <span className="text-gradient">let's build</span>
-          <span>something epic.</span>
-        </h1>
-        <a href="#contact" className="glow-btn primary" style={{ padding: '16px 40px', fontSize: '1.1rem', marginTop: '2rem' }}>
+    <footer className="site-footer" ref={compRef}>
+      <div className="footer-cta-panel">
+        <h2 className="footer-heading">Let&apos;s build something durable.</h2>
+        <p style={{ color: 'var(--text-secondary)', maxWidth: '52ch', fontSize: '1rem', lineHeight: 1.6 }}>
+          Available for freelance architecture, native Android builds, and interactive 3D engineering.
+        </p>
+        <a href="#contact" className="btn-action primary" style={{ padding: '14px 30px', fontSize: '0.98rem' }}>
           Start Your Project
         </a>
       </div>
 
       <div className="footer-bottom">
         <div style={{ textAlign: 'left' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-secondary)', marginBottom: '5px' }}>
-            <FaCode /> Crafted with precision by Gaurav Kumar
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+            <FaCode aria-hidden="true" />
+            <span>Engineered by Gaurav Kumar</span>
           </div>
-          <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.85rem' }}>
-            © {new Date().getFullYear()} All Rights Reserved.
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+            © {new Date().getFullYear()} Gaurav Kumar. All rights reserved.
           </div>
         </div>
-        
-        <div style={{ display: 'flex', gap: '20px' }}>
-          <a href="https://github.com/Gaurav31U" target="_blank" rel="noopener noreferrer" className="glow-icon-btn">
-            <FaGithub size={22} />
+
+        <div style={{ display: 'flex', gap: '12px' }}>
+          <a href="https://github.com/Gaurav31U" target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label="GitHub">
+            <FaGithub size={19} aria-hidden="true" />
           </a>
-          <a href="https://linkedin.com/in/gaurav31u" target="_blank" rel="noopener noreferrer" className="glow-icon-btn">
-            <FaLinkedin size={22} />
+          <a href="https://linkedin.com/in/gaurav31u" target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label="LinkedIn">
+            <FaLinkedin size={19} aria-hidden="true" />
           </a>
-          <a href="mailto:gkxp1000@gmail.com" className="glow-icon-btn">
-            <FaEnvelope size={22} />
+          <a href="mailto:gkxp1000@gmail.com" className="icon-btn" aria-label="Email Gaurav Kumar">
+            <FaEnvelope size={19} aria-hidden="true" />
           </a>
         </div>
       </div>

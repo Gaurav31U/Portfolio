@@ -1,123 +1,109 @@
-import React, { useRef } from 'react';
+import React, { Suspense, lazy, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { Code, Server, Layout, Database } from 'lucide-react';
-import TechGraph from './TechGraph';
+const TechGraph = lazy(() => import('./TechGraph'));
 
 gsap.registerPlugin(ScrollTrigger);
+
+const skillGroups = [
+  {
+    title: 'Languages',
+    icon: Code,
+    color: 'var(--accent-green)',
+    skills: ['C++', 'JavaScript', 'Python', 'Java', 'Kotlin', 'Ruby'],
+  },
+  {
+    title: 'Backend & Systems',
+    icon: Server,
+    color: 'var(--accent-cyan)',
+    skills: ['Node.js', 'Spring Boot', 'Django', 'Ruby on Rails', 'Apache Kafka', 'Redis'],
+  },
+  {
+    title: 'Frontend & 3D WebGL',
+    icon: Layout,
+    color: 'var(--accent-amber)',
+    skills: ['React', 'Three.js', 'React Three Fiber', 'GSAP', 'WebGL', 'HTML / CSS'],
+  },
+  {
+    title: 'Data & Infrastructure',
+    icon: Database,
+    color: 'var(--accent-green)',
+    skills: ['MySQL', 'PostgreSQL', 'Firebase', 'Docker', 'AWS EC2', 'Git / GitHub Actions'],
+  },
+];
 
 const Skills = () => {
   const compRef = useRef(null);
 
-  const skillGroups = [
-    {
-      title: "LANGUAGES",
-      icon: <Code size={18} color="var(--accent-green)" />,
-      skills: ["C++", "JavaScript", "Python", "Java", "Kotlin", "Ruby"]
-    },
-    {
-      title: "BACKEND & SYSTEM",
-      icon: <Server size={18} color="var(--accent-cyan)" />,
-      skills: ["Node.js", "Spring Boot", "Django", "Ruby on Rails", "Apache Kafka", "Redis"]
-    },
-    {
-      title: "FRONTEND & WEBGL",
-      icon: <Layout size={18} color="var(--accent-purple)" />,
-      skills: ["React.js", "Three.js", "GSAP Animations", "WebGL", "Thymeleaf", "HTML/CSS"]
-    },
-    {
-      title: "DB & PLATFORMS",
-      icon: <Database size={18} color="var(--accent-green)" />,
-      skills: ["MySQL", "MongoDB", "Firebase", "Docker", "AWS EC2", "Git / GitHub"]
-    }
-  ];
-
   useGSAP(() => {
-    gsap.fromTo('.reveal-title-skills', 
-      { y: 50, opacity: 0 },
-      {
-        y: 0,
-        opacity: 1,
-        duration: 0.8,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.reveal-title-skills',
-          start: 'top 90%',
-          toggleActions: "play none none none"
-        }
-      }
-    );
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    gsap.fromTo('.skills-group-card', 
-      { y: 30, opacity: 0 },
-      {
-        y: 0,
-        opacity: 1,
-        duration: 0.8,
-        stagger: 0.1,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.skills-grid',
-          start: 'top 85%',
-          toggleActions: "play none none none"
-        }
-      }
-    );
+    gsap.from('.skills-group-card', {
+      y: 14,
+      duration: 0.5,
+      stagger: 0.06,
+      ease: 'power2.out',
+      clearProps: 'transform',
+      scrollTrigger: { trigger: '.skills-grid', start: 'top 88%', once: true },
+    });
   }, { scope: compRef });
 
   return (
     <section id="skills" className="section" ref={compRef}>
-      <div className="reveal-title-skills" style={{ marginBottom: '4rem' }}>
-        <h2 className="section-title" style={{ margin: 0 }}>
-          <span className="section-num">06 —</span>
-          <span className="text-gradient">ENGINEERING CORE</span>
-        </h2>
+      <div className="section-header reveal-title-skills">
+        <h2 className="section-title">Architecture &amp; Stack Topology</h2>
+        <p className="section-lead">
+          Explore the interactive 3D graph linking technologies to shipped products, or browse capabilities by layer.
+        </p>
       </div>
 
-      <TechGraph />
+      <Suspense fallback={<div className="surface-panel" style={{ height: '540px', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>Loading 3D topology…</div>}>
+        <TechGraph />
+      </Suspense>
 
-      <div className="bento-grid skills-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
-        {skillGroups.map((group, idx) => (
-          <div key={idx} className="card-cyber skills-group-card" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              {group.icon}
-              <h3 style={{ fontSize: '1rem', fontFamily: 'var(--font-heading)', letterSpacing: '1px', fontWeight: 'bold' }}>{group.title}</h3>
+      <div className="skills-grid">
+        {skillGroups.map((group) => {
+          const Icon = group.icon;
+          return (
+            <div key={group.title} className="surface-panel skills-group-card" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Icon size={18} color={group.color} aria-hidden="true" />
+                <h3 style={{ fontSize: '1.05rem', fontFamily: 'var(--font-heading)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {group.title}
+                </h3>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {group.skills.map((skill) => (
+                  <span key={skill} className="skill-pill">
+                    {skill}
+                  </span>
+                ))}
+              </div>
             </div>
-            
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-              {group.skills.map((skill, sIdx) => (
-                <div 
-                  key={sIdx} 
-                  style={{
-                    background: 'rgba(255,255,255,0.02)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    padding: '8px 14px',
-                    borderRadius: '4px',
-                    fontSize: '0.85rem',
-                    color: '#fff',
-                    fontFamily: 'var(--font-heading)',
-                    transition: 'all 0.3s ease',
-                    cursor: 'default'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = 'var(--accent-green)';
-                    e.currentTarget.style.background = 'rgba(0, 255, 156, 0.04)';
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)';
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.02)';
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }}
-                >
-                  {skill}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
+
+      <style>{`
+        .skills-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 20px;
+        }
+        .skill-pill {
+          background: rgba(255, 255, 255, 0.03);
+          border: 1px solid var(--card-border);
+          padding: 7px 13px;
+          border-radius: 6px;
+          font-size: 0.85rem;
+          color: #e2e8f0;
+          font-family: var(--font-main);
+          font-weight: 500;
+        }
+      `}</style>
     </section>
   );
 };
