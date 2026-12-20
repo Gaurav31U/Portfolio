@@ -1,8 +1,10 @@
-import React, { Suspense, lazy, useRef } from 'react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { Code, Server, Layout, Database } from 'lucide-react';
+import CanvasBoundary from './CanvasBoundary';
+
 const TechGraph = lazy(() => import('./TechGraph'));
 
 gsap.registerPlugin(ScrollTrigger);
@@ -34,8 +36,9 @@ const skillGroups = [
   },
 ];
 
-const Skills = () => {
+const Skills = ({ onOpenProject }) => {
   const compRef = useRef(null);
+  const [graphRetryKey, setGraphRetryKey] = useState(0);
 
   useGSAP(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -55,13 +58,48 @@ const Skills = () => {
       <div className="section-header reveal-title-skills">
         <h2 className="section-title">Architecture &amp; Stack Topology</h2>
         <p className="section-lead">
-          Explore the interactive 3D graph linking technologies to shipped products, or browse capabilities by layer.
+          Explore the interactive map linking technologies to portfolio builds and internships, or browse capabilities by layer.
         </p>
       </div>
 
-      <Suspense fallback={<div className="surface-panel" style={{ height: '540px', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>Loading 3D topology…</div>}>
-        <TechGraph />
-      </Suspense>
+      <CanvasBoundary
+        resetKey={graphRetryKey}
+        onRetry={() => setGraphRetryKey((k) => k + 1)}
+        fallback={({ onRetry }) => (
+          <div className="surface-panel" style={{ marginBottom: '32px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+              Could not load the interactive topology view. Core capability layers remain available below.
+            </p>
+            <div>
+              <button type="button" className="btn-action" onClick={onRetry}>
+                Retry topology
+              </button>
+            </div>
+          </div>
+        )}
+      >
+        <Suspense
+          fallback={
+            <div
+              className="surface-panel"
+              style={{
+                height: '540px',
+                marginBottom: '32px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--text-secondary)',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.85rem',
+              }}
+            >
+              Loading topology…
+            </div>
+          }
+        >
+          <TechGraph key={graphRetryKey} onOpenProject={onOpenProject} />
+        </Suspense>
+      </CanvasBoundary>
 
       <div className="skills-grid">
         {skillGroups.map((group) => {

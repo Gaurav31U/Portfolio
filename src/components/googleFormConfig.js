@@ -1,16 +1,6 @@
 // Google Form backend for the Contact section.
 // The portfolio keeps its own UI; submissions are POSTed straight to the form,
 // so responses land in Google Forms / the linked Google Sheet.
-//
-// How to fill this in:
-// 1. Create a Google Form with 6 questions, ALL "Short answer" or "Paragraph"
-//    (not checkboxes/multiple choice, so any value the site sends is accepted):
-//    Name, Email, Project type, Budget, Timeline, Project details.
-// 2. Form's ⋮ menu → "Get pre-filled link", type anything in each field, click
-//    "Get link". The link looks like:
-//    https://docs.google.com/forms/d/e/<FORM_ID>/viewform?entry.111=a&entry.222=b...
-// 3. Paste <FORM_ID> below and map each entry.NNN to its field.
-// Leave formId empty to fall back to opening the visitor's email app.
 
 export const GOOGLE_FORM = {
   // Form: "Project Brief — Gaurav Kumar Portfolio"
@@ -32,11 +22,19 @@ export const submitToGoogleForm = async (values) => {
   Object.entries(GOOGLE_FORM.fields).forEach(([key, entry]) => {
     body.append(entry, values[key] ?? '');
   });
-  // Google Forms sends no CORS headers, so the response is opaque. A network
-  // failure still rejects, which is what we use to detect errors.
-  await fetch(`https://docs.google.com/forms/d/e/${GOOGLE_FORM.formId}/formResponse`, {
+
+  // Google Forms sends no CORS headers, so mode: 'no-cors' returns an opaque response
+  // whose delivery cannot be verified client-side. Reserve `confirmed: true` strictly for
+  // a readable 2xx acknowledgement.
+  const response = await fetch(`https://docs.google.com/forms/d/e/${GOOGLE_FORM.formId}/formResponse`, {
     method: 'POST',
     mode: 'no-cors',
     body,
   });
+
+  const confirmed = Boolean(response && response.type !== 'opaque' && response.ok);
+  return {
+    confirmed,
+    opaque: response?.type === 'opaque',
+  };
 };

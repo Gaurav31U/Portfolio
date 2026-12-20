@@ -2,25 +2,24 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowRight, Pause, Play, RotateCcw } from 'lucide-react';
+import CanvasBoundary from './CanvasBoundary';
+import { checkWebGLSupport } from '../utils/webglSupport';
 import { projects } from './projectsData';
+import { EXPERIENCES } from '../data/profileData';
 
-const internships = [
-  {
-    title: 'Equal Microservices (Internship)',
-    tech: ['Spring Boot'],
-    tools: ['Java', 'MySQL', 'Redis', 'Docker', 'PII Encryption'],
-    summary: 'Backend microservices at Equal: encryption, concurrency control and logging pipelines.',
-  },
-  {
-    title: '10XR Backend (Internship)',
-    tech: ['Ruby on Rails'],
-    tools: ['Ruby', 'Apache Kafka', 'PostgreSQL', 'JWT / RBAC', 'OpenCV', 'GitHub Actions'],
-    summary: '100+ REST APIs with auth, Kafka messaging and CI/CD at 10XR.',
-  },
+const HUBS = [
+  'Android',
+  'Game Dev',
+  '3D / WebGL',
+  'React',
+  'Django',
+  'Spring Boot',
+  'Ruby on Rails',
+  'C++ Systems',
+  'ML',
+  'LLM',
 ];
-
-const HUBS = ['Android', 'Game Dev', '3D / WebGL', 'React', 'Django', 'Spring Boot', 'Ruby on Rails', 'C++ Systems', 'ML', 'LLM'];
 const HUB_COLORS = ['#34d399', '#22d3ee', '#f59e0b', '#38bdf8', '#fb7185'];
 const shortName = (t) => t.split(' (')[0].split(':')[0];
 
@@ -32,7 +31,30 @@ const fib = (i, n) => {
 };
 
 const buildGraph = () => {
-  const items = [...projects, ...internships];
+  const projectEntries = projects.map((p) => ({
+    id: p.id,
+    kind: 'project',
+    title: p.title,
+    shortTitle: p.shortTitle || shortName(p.title),
+    tech: p.tech,
+    tools: p.tools,
+    summary: p.summary,
+  }));
+
+  const roleEntries = EXPERIENCES.map((exp) => ({
+    id: exp.id,
+    kind: 'role',
+    title: exp.shortTitle || `${exp.company} (${exp.role})`,
+    shortTitle: exp.company,
+    company: exp.company,
+    role: exp.role,
+    tech: exp.graphHubs,
+    tools: exp.graphTools,
+    summary: exp.summary,
+  }));
+
+  const items = [...projectEntries, ...roleEntries];
+
   const hubs = HUBS.map((id, i) => ({
     id,
     kind: 'hub',
@@ -41,28 +63,30 @@ const buildGraph = () => {
   }));
   const hubById = Object.fromEntries(hubs.map((h) => [h.id, h]));
 
-  const nodes = items.map((p, i) => {
-    const dir = p.tech
+  const nodes = items.map((entry, i) => {
+    const dir = entry.tech
       .reduce((v, t) => v.add(hubById[t].pos.clone().normalize()), new THREE.Vector3())
       .normalize();
     const pos = dir.multiplyScalar(5.55).add(fib(i, items.length).multiplyScalar(1.45));
-    return { ...p, id: p.title, kind: 'project', pos };
+    return { ...entry, pos };
   });
 
   hubs.forEach((h) => {
-    h.count = nodes.filter((n) => n.tech.includes(h.id)).length;
+    const connected = nodes.filter((n) => n.tech.includes(h.id));
+    h.count = connected.length;
+    h.projectCount = connected.filter((n) => n.kind === 'project').length;
+    h.roleCount = connected.filter((n) => n.kind === 'role').length;
   });
 
   const all = [...hubs, ...nodes];
   const centre = all.reduce((v, n) => v.add(n.pos), new THREE.Vector3()).divideScalar(all.length);
   all.forEach((n) => n.pos.sub(centre));
   const edges = nodes.flatMap((p) => p.tech.map((t) => ({ p, h: hubById[t] })));
-  return { hubs, nodes, edges };
+  return { hubs, nodes, edges, projectEntries, roleEntries };
 };
 
-const { hubs, nodes, edges } = buildGraph();
+const { hubs, nodes, edges, projectEntries, roleEntries } = buildGraph();
 
-// Animated signal pulse traveling along active edges
 function EdgePulse({ from, to, color, speed = 0.75, phase = 0, paused }) {
   const ref = useRef();
   const progress = useRef(phase);
@@ -83,7 +107,7 @@ function EdgePulse({ from, to, color, speed = 0.75, phase = 0, paused }) {
   );
 }
 
-const Orb = ({ node, size, color, lit, on, onHover, onSelect, label, labelClass }) => {
+const Orb = ({ node, size, color, lit, on, onHover, onHoverEnd, onSelect, label, labelClass }) => {
   const ringRef = useRef();
 
   useFrame(({ clock }) => {
@@ -121,6 +145,7 @@ const Orb = ({ node, size, color, lit, on, onHover, onSelect, label, labelClass 
         }}
         onPointerOut={() => {
           document.body.style.cursor = '';
+          onHoverEnd?.();
         }}
         onClick={(e) => {
           e.stopPropagation();
@@ -161,15 +186,19 @@ const CameraRig = ({ focus, controls }) => {
   return null;
 };
 
-const Scene = ({ active, setActive, selected, setSelected, fine, paused }) => {
+const Scene = ({ highlightTarget, committedId, setPreview, onCommitHub, onCommitEntry, fine, paused }) => {
   const controls = useRef();
+
   const isLit = (n) => {
-    if (!active) return true;
-    if (active.type === 'hub') return n.id === active.id || (n.kind === 'project' && n.tech.includes(active.id));
-    const p = nodes.find((x) => x.id === active.id);
-    return n.id === active.id || (n.kind === 'hub' && p?.tech.includes(n.id));
+    if (!highlightTarget) return true;
+    if (highlightTarget.type === 'hub') {
+      return n.id === highlightTarget.id || (n.kind !== 'hub' && n.tech.includes(highlightTarget.id));
+    }
+    const entry = nodes.find((x) => x.id === highlightTarget.id);
+    return n.id === highlightTarget.id || (n.kind === 'hub' && entry?.tech.includes(n.id));
   };
-  const focus = selected && [...hubs, ...nodes].find((n) => n.id === selected);
+
+  const focus = committedId ? [...hubs, ...nodes].find((n) => n.id === committedId) : null;
 
   return (
     <>
@@ -180,15 +209,19 @@ const Scene = ({ active, setActive, selected, setSelected, fine, paused }) => {
       <pointLight position={[-8, -4, -6]} intensity={26} color="#22d3ee" />
 
       {edges.map(({ p, h }, idx) => {
-        const lit = active && (active.type === 'hub' ? h.id === active.id : p.id === active.id);
+        const lit =
+          highlightTarget &&
+          (highlightTarget.type === 'hub'
+            ? h.id === highlightTarget.id
+            : p.id === highlightTarget.id);
         return (
-          <React.Fragment key={p.id + h.id}>
+          <React.Fragment key={`${p.id}-${h.id}`}>
             <Line
               points={[h.pos, p.pos]}
               color={lit ? h.color : '#64748b'}
               lineWidth={lit ? 2 : 1}
               transparent
-              opacity={lit ? 0.9 : active ? 0.07 : 0.24}
+              opacity={lit ? 0.9 : highlightTarget ? 0.07 : 0.24}
             />
             {lit && (
               <EdgePulse
@@ -210,12 +243,10 @@ const Scene = ({ active, setActive, selected, setSelected, fine, paused }) => {
           size={0.22 + h.count * 0.035}
           color={h.color}
           lit={isLit(h)}
-          on={active?.id === h.id || selected === h.id}
-          onHover={() => setActive({ type: 'hub', id: h.id })}
-          onSelect={() => {
-            setActive({ type: 'hub', id: h.id });
-            setSelected(h.id);
-          }}
+          on={highlightTarget?.id === h.id || committedId === h.id}
+          onHover={() => setPreview({ type: 'hub', id: h.id })}
+          onHoverEnd={() => setPreview(null)}
+          onSelect={() => onCommitHub(h.id)}
           label={h.id}
           labelClass="tg3-hub"
         />
@@ -226,15 +257,13 @@ const Scene = ({ active, setActive, selected, setSelected, fine, paused }) => {
           key={n.id}
           node={n}
           size={0.14}
-          color="#cbd5e1"
+          color={n.kind === 'role' ? '#34d399' : '#cbd5e1'}
           lit={isLit(n)}
-          on={active?.id === n.id || selected === n.id}
-          onHover={() => setActive({ type: 'project', id: n.id })}
-          onSelect={() => {
-            setActive({ type: 'project', id: n.id });
-            setSelected(n.id);
-          }}
-          label={shortName(n.title)}
+          on={highlightTarget?.id === n.id || committedId === n.id}
+          onHover={() => setPreview({ type: 'entry', id: n.id })}
+          onHoverEnd={() => setPreview(null)}
+          onSelect={() => onCommitEntry(n.id, null)}
+          label={n.shortTitle}
           labelClass="tg3-proj"
         />
       ))}
@@ -244,7 +273,7 @@ const Scene = ({ active, setActive, selected, setSelected, fine, paused }) => {
         enableZoom={false}
         enablePan={false}
         enableRotate={fine}
-        autoRotate={!paused && !active && !selected}
+        autoRotate={!paused && !highlightTarget && !committedId}
         autoRotateSpeed={0.45}
         enableDamping
       />
@@ -253,14 +282,83 @@ const Scene = ({ active, setActive, selected, setSelected, fine, paused }) => {
   );
 };
 
-const TechGraph = () => {
-  const [active, setActive] = useState(null);
-  const [selected, setSelected] = useState(null);
+// PF-11: Data-driven accessible list rendered inside .tg-canvas space when WebGL is unavailable/fails
+function TechGraphFallback({ highlightId, committedHubId, onSelectHub, onSelectEntry, contextLost, onRetry }) {
+  return (
+    <div className="tg-fallback" role="region" aria-label="Technology and project list (WebGL fallback)">
+      <div className="tg-fallback-head">
+        <span>
+          {contextLost
+            ? '3D context lost · browsing technology index'
+            : `${projectEntries.length} projects & ${roleEntries.length} roles by technology`}
+        </span>
+        {onRetry && (
+          <button type="button" className="tg3-btn" onClick={onRetry}>
+            Retry 3D
+          </button>
+        )}
+      </div>
+
+      <div className="tg-fallback-grid">
+        {hubs.map((h) => {
+          const connected = nodes.filter((n) => n.tech.includes(h.id));
+          const isHighlighted = highlightId === h.id || committedHubId === h.id;
+          return (
+            <div key={h.id} className={`tg-fallback-hub ${isHighlighted ? 'active' : ''}`}>
+              <button
+                type="button"
+                className="tg-fallback-hub-btn"
+                aria-pressed={committedHubId === h.id}
+                onClick={() => onSelectHub(h.id)}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                  <span className="tg-fallback-dot" style={{ backgroundColor: h.color }} aria-hidden="true" />
+                  <span>{h.id}</span>
+                </span>
+                <span className="tabular-nums tg-fallback-counts">
+                  {h.projectCount}p{h.roleCount ? ` · ${h.roleCount}r` : ''}
+                </span>
+              </button>
+              <div className="tg-fallback-items">
+                {connected.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`tg-fallback-item ${highlightId === item.id ? 'lit' : ''}`}
+                    onClick={() => onSelectEntry(item.id, h.id)}
+                  >
+                    {item.shortTitle}
+                    {item.kind === 'role' ? ' (Intern)' : ''}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const TechGraph = ({ onOpenProject }) => {
+  // PF-13: Split committed selection from transient hover/focus preview
+  const [committed, setCommitted] = useState(null); // null | { type: 'hub', id } | { type: 'entry', id, fromHubId }
+  const [preview, setPreview] = useState(null); // null | { type: 'hub', id } | { type: 'entry', id }
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
+  const [webglReady, setWebglReady] = useState(() => checkWebGLSupport());
+  const [contextLost, setContextLost] = useState(false);
+  const [canvasRetryKey, setCanvasRetryKey] = useState(0);
+
   const wrapRef = useRef(null);
+  const panelRef = useRef(null);
+  const listScrollTopRef = useRef(0);
+  const lastHubItemIdRef = useRef(null);
+  const itemBtnRefs = useRef({});
+  const glCleanupRef = useRef(null);
+
   const fine = useMemo(
     () => (typeof window !== 'undefined' ? window.matchMedia('(pointer: fine)').matches : true),
     []
@@ -273,74 +371,198 @@ const TechGraph = () => {
     return () => io.disconnect();
   }, []);
 
+  useEffect(() => () => glCleanupRef.current?.(), []);
+
   const clear = () => {
-    setActive(null);
-    setSelected(null);
+    setCommitted(null);
+    setPreview(null);
+    lastHubItemIdRef.current = null;
+    listScrollTopRef.current = 0;
   };
-  const activeProject = active?.type === 'project' ? nodes.find((n) => n.id === active.id) : null;
-  const hubProjects = active?.type === 'hub' ? nodes.filter((n) => n.tech.includes(active.id)) : [];
-  const pick = (type, id) => {
-    setActive({ type, id });
-    setSelected(id);
+
+  const commitHub = (hubId) => {
+    setPreview(null);
+    setCommitted({ type: 'hub', id: hubId });
+    lastHubItemIdRef.current = null;
+    listScrollTopRef.current = 0;
   };
+
+  const commitEntry = (entryId, fromHubId = null) => {
+    if (panelRef.current) {
+      listScrollTopRef.current = panelRef.current.scrollTop;
+    }
+    if (fromHubId) {
+      lastHubItemIdRef.current = entryId;
+    }
+    setPreview(null);
+    setCommitted({ type: 'entry', id: entryId, fromHubId });
+  };
+
+  const returnToHub = (hubId) => {
+    setPreview(null);
+    setCommitted({ type: 'hub', id: hubId });
+    requestAnimationFrame(() => {
+      if (panelRef.current) {
+        panelRef.current.scrollTop = listScrollTopRef.current;
+      }
+      const targetBtn = lastHubItemIdRef.current ? itemBtnRefs.current[lastHubItemIdRef.current] : null;
+      targetBtn?.focus?.({ preventScroll: true });
+    });
+  };
+
+  const navigateToExperience = (expId) => {
+    const el = document.getElementById(expId) || document.getElementById('experience');
+    if (el) {
+      el.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      });
+      el.focus?.({ preventScroll: true });
+    }
+  };
+
+  const handleRetryWebGL = () => {
+    setContextLost(false);
+    setWebglReady(checkWebGLSupport());
+    setCanvasRetryKey((k) => k + 1);
+  };
+
+  const committedHub = committed?.type === 'hub' ? hubs.find((h) => h.id === committed.id) : null;
+  const committedEntry = committed?.type === 'entry' ? nodes.find((n) => n.id === committed.id) : null;
+  const hubEntries = committedHub ? nodes.filter((n) => n.tech.includes(committedHub.id)) : [];
+
+  const highlightTarget = preview || (committed ? { type: committed.type, id: committed.id } : null);
+  const useFallback = !webglReady || contextLost;
+
+  // Separate polite announcement tied ONLY to committed selection (never pointer travel!)
+  const committedAnnouncement = committedHub
+    ? `Selected ${committedHub.id}: ${committedHub.projectCount} ${committedHub.projectCount === 1 ? 'project' : 'projects'}${committedHub.roleCount ? `, ${committedHub.roleCount} ${committedHub.roleCount === 1 ? 'role' : 'roles'}` : ''}.`
+    : committedEntry
+    ? `Viewing ${committedEntry.title}.`
+    : '';
 
   return (
     <div className="tg-wrap" ref={wrapRef}>
-      <div className="tg-canvas surface-panel" onMouseLeave={() => { if (!selected) setActive(null); }}>
-        <Canvas
-          camera={{ position: [0, 3, 15], fov: 48 }}
-          dpr={[1, 1.5]}
-          frameloop={visible ? 'always' : 'never'}
-          onPointerMissed={clear}
-          aria-label="Interactive 3D map of technologies and shipped projects"
-        >
-          <Scene
-            active={active}
-            setActive={setActive}
-            selected={selected}
-            setSelected={setSelected}
-            fine={fine}
-            paused={paused}
+      <div
+        className={`tg-canvas surface-panel ${useFallback ? 'fallback-active' : ''}`}
+        onMouseLeave={() => setPreview(null)}
+      >
+        {useFallback ? (
+          <TechGraphFallback
+            highlightId={highlightTarget?.id || null}
+            committedHubId={committedHub?.id || null}
+            onSelectHub={commitHub}
+            onSelectEntry={commitEntry}
+            contextLost={contextLost}
+            onRetry={handleRetryWebGL}
           />
-        </Canvas>
-
-        <div className="tg3-toolbar">
-          <button
-            type="button"
-            className="tg3-btn"
-            onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? 'Resume topology orbit' : 'Pause topology orbit'}
-            aria-pressed={paused}
+        ) : (
+          <CanvasBoundary
+            resetKey={canvasRetryKey}
+            onRetry={handleRetryWebGL}
+            fallback={({ onRetry }) => (
+              <TechGraphFallback
+                highlightId={highlightTarget?.id || null}
+                committedHubId={committedHub?.id || null}
+                onSelectHub={commitHub}
+                onSelectEntry={commitEntry}
+                contextLost={false}
+                onRetry={onRetry}
+              />
+            )}
           >
-            {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-            <span>{paused ? 'Play' : 'Pause'}</span>
-          </button>
-          {selected && (
-            <button type="button" className="tg3-btn" onClick={clear}>
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>Reset view</span>
-            </button>
-          )}
-        </div>
+            <Canvas
+              key={canvasRetryKey}
+              camera={{ position: [0, 3, 15], fov: 48 }}
+              dpr={[1, 1.5]}
+              frameloop={visible ? 'always' : 'never'}
+              onPointerMissed={clear}
+              onCreated={({ gl }) => {
+                glCleanupRef.current?.();
+                const canvas = gl.domElement;
+                const onLost = (e) => {
+                  e.preventDefault();
+                  setContextLost(true);
+                };
+                const onRestored = () => {
+                  setContextLost(false);
+                };
+                canvas.addEventListener('webglcontextlost', onLost);
+                canvas.addEventListener('webglcontextrestored', onRestored);
+                glCleanupRef.current = () => {
+                  canvas.removeEventListener('webglcontextlost', onLost);
+                  canvas.removeEventListener('webglcontextrestored', onRestored);
+                };
+              }}
+              aria-label="Interactive 3D map of technologies and shipped projects"
+            >
+              <Scene
+                highlightTarget={highlightTarget}
+                committedId={committed?.id || null}
+                setPreview={setPreview}
+                onCommitHub={commitHub}
+                onCommitEntry={commitEntry}
+                fine={fine}
+                paused={paused}
+              />
+            </Canvas>
+          </CanvasBoundary>
+        )}
 
-        <div className="tg3-hint">
-          {fine ? 'Drag to orbit · Click any node to trace connections' : 'Tap a node to trace connections'}
-        </div>
+        {!useFallback && (
+          <>
+            <div className="tg3-toolbar">
+              <button
+                type="button"
+                className="tg3-btn"
+                onClick={() => setPaused((p) => !p)}
+                aria-label={paused ? 'Resume topology orbit' : 'Pause topology orbit'}
+                aria-pressed={paused}
+              >
+                {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+                <span>{paused ? 'Play' : 'Pause'}</span>
+              </button>
+              {committed && (
+                <button type="button" className="tg3-btn" onClick={clear}>
+                  <RotateCcw size={14} aria-hidden="true" />
+                  <span>Reset view</span>
+                </button>
+              )}
+            </div>
+
+            <div className="tg3-hint">
+              {fine ? 'Drag to orbit · Click any node to trace connections' : 'Tap a node to trace connections'}
+            </div>
+          </>
+        )}
       </div>
 
-      <aside className="tg-panel surface-panel" aria-live="polite">
-        {!active && (
+      {/* Note: NO aria-live on the aside itself so hover/focus previews stay quiet */}
+      <aside className="tg-panel surface-panel" ref={panelRef}>
+        <div className="sr-only" aria-live="polite">
+          {committedAnnouncement}
+        </div>
+
+        {!committed && (
           <>
-            <h3 className="tabular-nums">{nodes.length} projects across {hubs.length} stacks</h3>
-            <p>Select a technology node to focus its camera orbit and stream live dependency paths.</p>
+            <h3 className="tabular-nums">
+              {projectEntries.length} projects &amp; {roleEntries.length} roles across {hubs.length} stacks
+            </h3>
+            <p>
+              Select a technology node to compare connected portfolio projects and industry internships.
+            </p>
             <div className="tg-tools">
               {hubs.map((h) => (
                 <button
                   key={h.id}
                   type="button"
                   className="chip"
-                  style={{ fontSize: '0.78rem', padding: '6px 12px', minHeight: '36px' }}
-                  onClick={() => pick('hub', h.id)}
+                  style={{ fontSize: '0.78rem', padding: '6px 12px', minHeight: '44px' }}
+                  onMouseEnter={() => setPreview({ type: 'hub', id: h.id })}
+                  onMouseLeave={() => setPreview(null)}
+                  onFocus={() => setPreview({ type: 'hub', id: h.id })}
+                  onBlur={() => setPreview(null)}
+                  onClick={() => commitHub(h.id)}
                 >
                   {h.id}
                 </button>
@@ -349,22 +571,43 @@ const TechGraph = () => {
           </>
         )}
 
-        {active?.type === 'hub' && (
+        {committedHub && (
           <>
-            <div className="tg-meta tabular-nums">{hubProjects.length} connected builds</div>
-            <h3>{active.id}</h3>
+            <div className="tg-meta tabular-nums">
+              {committedHub.projectCount} {committedHub.projectCount === 1 ? 'project' : 'projects'}
+              {committedHub.roleCount > 0
+                ? ` · ${committedHub.roleCount} ${committedHub.roleCount === 1 ? 'role' : 'roles'}`
+                : ''}
+            </div>
+            <h3>{committedHub.id}</h3>
+            <p style={{ fontSize: '0.84rem' }}>
+              Hover or focus an entry to trace its edges; activate to inspect details.
+            </p>
             <ul className="tg-list">
-              {hubProjects.map((p) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onMouseEnter={() => setActive({ type: 'project', id: p.id })}
-                    onClick={() => pick('project', p.id)}
-                  >
-                    {shortName(p.title)}
-                  </button>
-                </li>
-              ))}
+              {hubEntries.map((entry) => {
+                const isPreviewed = preview?.type === 'entry' && preview.id === entry.id;
+                return (
+                  <li key={entry.id}>
+                    <button
+                      ref={(el) => {
+                        itemBtnRefs.current[entry.id] = el;
+                      }}
+                      type="button"
+                      className={isPreviewed ? 'previewed' : ''}
+                      onMouseEnter={() => setPreview({ type: 'entry', id: entry.id })}
+                      onMouseLeave={() => setPreview(null)}
+                      onFocus={() => setPreview({ type: 'entry', id: entry.id })}
+                      onBlur={() => setPreview(null)}
+                      onClick={() => commitEntry(entry.id, committedHub.id)}
+                    >
+                      <span>{entry.shortTitle}</span>
+                      <span className="tg-entry-kind">
+                        {entry.kind === 'role' ? 'Internship' : 'Project'}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
             <button type="button" className="tg3-back" onClick={clear}>
               ← All technologies
@@ -372,22 +615,62 @@ const TechGraph = () => {
           </>
         )}
 
-        {activeProject && (
+        {committedEntry && (
           <>
-            <div className="tg-meta">{activeProject.tech.join(' · ')}</div>
-            <h3>{activeProject.title}</h3>
-            <p>{activeProject.summary}</p>
+            <div className="tg-meta">
+              {committedEntry.kind === 'role' ? 'INTERNSHIP ROLE' : 'PORTFOLIO PROJECT'} · {committedEntry.tech.join(' · ')}
+            </div>
+            <h3>{committedEntry.title}</h3>
+            <p>{committedEntry.summary}</p>
             <div className="tg-subhead">Stack &amp; tooling</div>
             <div className="tg-tools">
-              {activeProject.tools.map((t) => (
+              {committedEntry.tools.map((t) => (
                 <span key={t} className="tech-tag">
                   {t}
                 </span>
               ))}
             </div>
-            <button type="button" className="tg3-back" onClick={clear}>
-              ← All technologies
-            </button>
+
+            <div className="tg-detail-actions">
+              {committedEntry.kind === 'project' ? (
+                <button
+                  type="button"
+                  className="btn-action primary"
+                  style={{ width: '100%', minHeight: '44px' }}
+                  onClick={(e) => onOpenProject?.(committedEntry.id, e.currentTarget)}
+                >
+                  <span>Open {committedEntry.shortTitle} case study</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              ) : (
+                <a
+                  href={`#${committedEntry.id}`}
+                  className="btn-action primary"
+                  style={{ width: '100%', minHeight: '44px' }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToExperience(committedEntry.id);
+                  }}
+                >
+                  <span>View {committedEntry.company} under Experience</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </a>
+              )}
+
+              {committed?.fromHubId && (
+                <button
+                  type="button"
+                  className="tg3-back"
+                  onClick={() => returnToHub(committed.fromHubId)}
+                >
+                  ← Back to {committed.fromHubId}
+                </button>
+              )}
+
+              <button type="button" className="tg3-back" onClick={clear}>
+                ← All technologies
+              </button>
+            </div>
           </>
         )}
       </aside>
@@ -395,7 +678,7 @@ const TechGraph = () => {
       <style>{`
         .tg-wrap {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) 320px;
+          grid-template-columns: minmax(0, 1fr) 340px;
           gap: 20px;
           margin-bottom: 32px;
         }
@@ -404,6 +687,97 @@ const TechGraph = () => {
           height: 540px;
           position: relative;
           background: #090d14 !important;
+        }
+        .tg-canvas.fallback-active {
+          height: auto;
+          min-height: 420px;
+          overflow: visible;
+        }
+        .tg-fallback {
+          padding: 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+        .tg-fallback-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+          font-family: var(--font-mono);
+          font-size: 0.76rem;
+          color: var(--text-secondary);
+        }
+        .tg-fallback-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+          gap: 12px;
+        }
+        .tg-fallback-hub {
+          border: 1px solid var(--card-border);
+          border-radius: 10px;
+          padding: 10px;
+          background: rgba(255, 255, 255, 0.02);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .tg-fallback-hub.active {
+          border-color: var(--accent-cyan);
+          background: rgba(34, 211, 238, 0.05);
+        }
+        .tg-fallback-hub-btn {
+          width: 100%;
+          min-height: 44px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 8px;
+          border: none;
+          border-radius: 6px;
+          background: rgba(255, 255, 255, 0.03);
+          color: var(--text-primary);
+          font-family: var(--font-heading);
+          font-size: 0.9rem;
+          font-weight: 700;
+          cursor: pointer;
+          text-align: left;
+        }
+        .tg-fallback-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          flex-shrink: 0;
+        }
+        .tg-fallback-counts {
+          font-family: var(--font-mono);
+          font-size: 0.72rem;
+          color: var(--text-secondary);
+        }
+        .tg-fallback-items {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .tg-fallback-item {
+          border: 1px solid var(--card-border);
+          background: rgba(255, 255, 255, 0.02);
+          color: var(--text-secondary);
+          border-radius: 6px;
+          padding: 6px 9px;
+          min-height: 36px;
+          font-family: var(--font-main);
+          font-size: 0.78rem;
+          cursor: pointer;
+          text-align: left;
+        }
+        .tg-fallback-item:hover,
+        .tg-fallback-item.lit {
+          color: var(--text-primary);
+          border-color: var(--accent-cyan);
+          background: rgba(34, 211, 238, 0.08);
         }
         .tg3-hub, .tg3-proj {
           white-space: nowrap;
@@ -437,7 +811,7 @@ const TechGraph = () => {
           gap: 8px;
         }
         .tg3-btn {
-          min-height: 36px;
+          min-height: 44px;
           padding: 6px 12px;
           border-radius: 8px;
           background: rgba(14, 18, 26, 0.88);
@@ -472,10 +846,11 @@ const TechGraph = () => {
           cursor: pointer;
           text-align: left;
           padding: 8px 0;
-          min-height: 40px;
+          min-height: 44px;
           font-family: var(--font-heading);
           font-size: 0.88rem;
           font-weight: 600;
+          touch-action: manipulation;
         }
         .tg3-back:hover {
           color: var(--accent-green);
@@ -485,6 +860,8 @@ const TechGraph = () => {
           flex-direction: column;
           gap: 14px;
           align-self: start;
+          max-height: 540px;
+          overflow-y: auto;
         }
         .tg-panel h3 {
           font-family: var(--font-heading);
@@ -517,7 +894,11 @@ const TechGraph = () => {
         }
         .tg-list button {
           width: 100%;
-          min-height: 40px;
+          min-height: 44px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
           text-align: left;
           background: rgba(255, 255, 255, 0.03);
           border: 1px solid var(--card-border);
@@ -527,17 +908,31 @@ const TechGraph = () => {
           cursor: pointer;
           font-family: var(--font-heading);
           font-size: 0.88rem;
+          touch-action: manipulation;
           transition: border-color 0.2s ease, background-color 0.2s ease;
         }
         .tg-list button:hover,
-        .tg-list button:focus-visible {
+        .tg-list button:focus-visible,
+        .tg-list button.previewed {
           border-color: var(--accent-cyan);
           background: rgba(34, 211, 238, 0.08);
+        }
+        .tg-entry-kind {
+          font-family: var(--font-mono);
+          font-size: 0.68rem;
+          color: var(--text-secondary);
+          flex-shrink: 0;
         }
         .tg-tools {
           display: flex;
           flex-wrap: wrap;
           gap: 8px;
+        }
+        .tg-detail-actions {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          margin-top: 6px;
         }
         @media (max-width: 1000px) {
           .tg-wrap {
@@ -545,6 +940,9 @@ const TechGraph = () => {
           }
           .tg-canvas {
             height: 420px;
+          }
+          .tg-panel {
+            max-height: none;
           }
         }
       `}</style>

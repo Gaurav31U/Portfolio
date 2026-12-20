@@ -3,6 +3,7 @@ import { Terminal, Cpu, Award, GraduationCap, ChevronRight } from 'lucide-react'
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { ABOUT_PRACTICE_LINE, PROFILE_INFO } from '../data/profileData';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -27,7 +28,7 @@ const About = () => {
       <div className="section-header reveal-title-about">
         <h2 className="section-title">Engineering Background</h2>
         <p className="section-lead">
-          Computer Science &amp; Engineering foundations paired with production backend, mobile, and 3D WebGL delivery.
+          {PROFILE_INFO.major} foundations paired with production backend, mobile, and 3D WebGL delivery.
         </p>
       </div>
 
@@ -67,12 +68,12 @@ const About = () => {
                 }}
               >
 {`{
-  "name": "Gaurav Kumar",
-  "education": "Indian Institute of Technology (BHU), Varanasi",
-  "degree": "Integrated Dual Degree (B.Tech + M.Tech)",
-  "major": "Computer Science & Engineering",
-  "status": "Graduated",
-  "cpi": "8.57 / 10.0",
+  "name": "${PROFILE_INFO.name}",
+  "education": "${PROFILE_INFO.institution}",
+  "degree": "${PROFILE_INFO.degree}",
+  "major": "${PROFILE_INFO.major}",
+  "status": "${PROFILE_INFO.graduationStatus}",
+  "cpi": "${PROFILE_INFO.cpi} / ${PROFILE_INFO.cpiScale}",
   "focus": ["Scalable Systems", "Android & Games", "3D Simulations"]
 }`}
               </pre>
@@ -95,10 +96,10 @@ const About = () => {
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', fontWeight: 600 }}>ACADEMICS</span>
             </div>
             <h3 style={{ fontSize: '1.5rem', fontFamily: 'var(--font-heading)', marginBottom: '12px', fontWeight: 700 }}>
-              IIT (BHU), Varanasi
+              {PROFILE_INFO.shortInstitution}
             </h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.65 }}>
-              Graduated with an Integrated Dual Degree (B.Tech + M.Tech) in Computer Science &amp; Engineering, grounded in systems engineering, distributed architectures, and algorithms.
+              {PROFILE_INFO.graduationStatus} with an {PROFILE_INFO.degree} in {PROFILE_INFO.major}, grounded in systems engineering, distributed architectures, and algorithms.
             </p>
           </div>
           <dl
@@ -113,7 +114,9 @@ const About = () => {
             }}
           >
             <div>
-              <dd style={{ fontSize: '1.45rem', fontFamily: 'var(--font-heading)', fontWeight: 700, color: 'var(--text-primary)' }}>8.57</dd>
+              <dd style={{ fontSize: '1.45rem', fontFamily: 'var(--font-heading)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                {PROFILE_INFO.cpi}
+              </dd>
               <dt style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>CPI / CGPA</dt>
             </div>
             <div>
@@ -121,7 +124,9 @@ const About = () => {
               <dt style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>B.TECH + M.TECH</dt>
             </div>
             <div>
-              <dd style={{ fontSize: '1.45rem', fontFamily: 'var(--font-heading)', fontWeight: 700, color: 'var(--accent-green)' }}>2026</dd>
+              <dd style={{ fontSize: '1.45rem', fontFamily: 'var(--font-heading)', fontWeight: 700, color: 'var(--accent-green)' }}>
+                {PROFILE_INFO.graduationYear}
+              </dd>
               <dt style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>GRADUATED</dt>
             </div>
           </dl>
@@ -135,7 +140,7 @@ const About = () => {
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', fontWeight: 600 }}>ENGINEERING APPROACH</span>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '1.02rem', lineHeight: 1.7 }}>
-              I specialize in high-throughput backend services, custom network &amp; storage protocols, native Android apps, and interactive 3D visualizations. With 2,000+ algorithmic problems solved, I bring strict complexity discipline to clean, maintainable production software.
+              I specialize in high-throughput backend services, custom network &amp; storage protocols, native Android apps, and interactive 3D visualizations. {ABOUT_PRACTICE_LINE}
             </p>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>

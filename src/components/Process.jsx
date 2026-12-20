@@ -3,15 +3,16 @@ import { MessageSquare, ClipboardList, Code2, Rocket } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { processStages } from './servicesData';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const steps = [
-  { icon: MessageSquare, title: 'Discovery Call', desc: 'A focused call to understand your goals, users and technical constraints.' },
-  { icon: ClipboardList, title: 'Scope & Estimate', desc: 'Clear milestones, architecture choices and a fixed quote or hourly estimate.' },
-  { icon: Code2, title: 'Build & Demo', desc: 'Short iterative sprints with live demos so you can inspect and steer early.' },
-  { icon: Rocket, title: 'Launch & Support', desc: 'Deployment, handover documentation and post-launch maintenance.' },
-];
+const STAGE_ICONS = {
+  discovery: MessageSquare,
+  scope: ClipboardList,
+  build: Code2,
+  launch: Rocket,
+};
 
 const promises = [
   'Clean, documented code you own',
@@ -54,16 +55,32 @@ const Process = () => {
         <div className="process-line" aria-hidden="true">
           <div className="process-line-fill" />
         </div>
-        {steps.map((s, i) => {
-          const Icon = s.icon;
+        {processStages.map((s, i) => {
+          const Icon = STAGE_ICONS[s.id] || MessageSquare;
           return (
-            <div key={s.title} className="process-step">
+            <div key={s.id} className="process-step">
               <div className="process-node">
                 <Icon size={20} aria-hidden="true" />
                 <span className="process-index tabular-nums">0{i + 1}</span>
               </div>
               <h3>{s.title}</h3>
               <p>{s.desc}</p>
+
+              {s.example && (
+                <details
+                  className="process-example"
+                  onToggle={() => {
+                    ScrollTrigger.refresh();
+                  }}
+                >
+                  <summary>{s.example.summary}</summary>
+                  <div className="process-example-body">
+                    <span className="process-example-tag">{s.example.scenarioLabel}</span>
+                    <strong>{s.example.heading}</strong>
+                    <p>{s.example.body}</p>
+                  </div>
+                </details>
+              )}
             </div>
           );
         })}
@@ -81,8 +98,8 @@ const Process = () => {
         .process-steps {
           position: relative;
           display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 28px;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 24px;
         }
         .process-line {
           position: absolute;
@@ -102,6 +119,7 @@ const Process = () => {
           display: flex;
           flex-direction: column;
           gap: 12px;
+          min-width: 0;
         }
         .process-node {
           position: relative;
@@ -143,10 +161,59 @@ const Process = () => {
           margin-top: 6px;
           color: var(--text-primary);
         }
-        .process-step p {
+        .process-step > p {
           color: var(--text-secondary);
           font-size: 0.94rem;
           line-height: 1.6;
+        }
+        .process-example {
+          margin-top: auto;
+          border: 1px solid var(--card-border);
+          background: rgba(255, 255, 255, 0.02);
+          border-radius: 10px;
+          padding: 8px 12px;
+          min-width: 0;
+          max-width: 100%;
+          overflow-wrap: anywhere;
+        }
+        .process-example summary {
+          cursor: pointer;
+          font-family: var(--font-heading);
+          font-size: 0.82rem;
+          font-weight: 600;
+          color: var(--accent-cyan);
+          min-height: 36px;
+          display: flex;
+          align-items: center;
+          line-height: 1.35;
+        }
+        .process-example summary:hover {
+          color: var(--accent-green);
+        }
+        .process-example-body {
+          margin-top: 8px;
+          padding-top: 8px;
+          border-top: 1px solid var(--card-border);
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+        .process-example-tag {
+          font-family: var(--font-mono);
+          font-size: 0.68rem;
+          color: var(--accent-amber);
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+        .process-example-body strong {
+          font-size: 0.86rem;
+          color: var(--text-primary);
+          font-family: var(--font-heading);
+        }
+        .process-example-body p {
+          font-size: 0.84rem;
+          color: #cbd5e1;
+          line-height: 1.5;
         }
         .process-promises {
           margin-top: 3rem;

@@ -1,15 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mail, Copy, Check, Send, Clock, MapPin, CheckCircle2, Loader2 } from 'lucide-react';
+import {
+  Mail,
+  Copy,
+  Check,
+  Send,
+  Clock,
+  MapPin,
+  CheckCircle2,
+  Loader2,
+  AlertCircle,
+  X,
+} from 'lucide-react';
 import { FaGithub, FaLinkedin } from 'react-icons/fa';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { services } from './servicesData';
+import { getServiceById, services } from './servicesData';
+import { getProjectById } from './projectsData';
 import { isGoogleFormConfigured, submitToGoogleForm } from './googleFormConfig';
+import { PROFILE_INFO } from '../data/profileData';
+import { formatOutgoingMessage, navigateToMailto } from '../utils/contactHelpers';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const EMAIL = 'gkxp1000@gmail.com';
+const EMAIL = PROFILE_INFO.email;
 const projectTypes = [...services.map((s) => s.title), 'Something else'];
 const budgets = ['< $500', '$500 – $2k', '$2k – $5k', '$5k+', 'Not sure yet'];
 const timelines = ['ASAP', '2–4 weeks', '1–3 months', 'Flexible'];
@@ -29,22 +43,53 @@ const useIstClock = () => {
   return time;
 };
 
-const Contact = () => {
+const Contact = ({
+  inspiredProjectId = null,
+  onClearInspiredProject = null,
+  focusTriggerKey = 0,
+}) => {
   const compRef = useRef(null);
   const [types, setTypes] = useState([]);
   const [budget, setBudget] = useState('');
   const [timeline, setTimeline] = useState('');
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [copied, setCopied] = useState(false);
-  const [status, setStatus] = useState('idle');
+  const [briefCopied, setBriefCopied] = useState(false);
+  const [copyFallbackText, setCopyFallbackText] = useState('');
+  const [status, setStatus] = useState('idle'); // 'idle' | 'sending' | 'unconfirmed' | 'error' | 'email-draft' | 'confirmed'
+
   const honeypot = useRef(null);
+  const submittingRef = useRef(false);
+  const referenceBoxRef = useRef(null);
+  const messageInputRef = useRef(null);
+  const copyFallbackRef = useRef(null);
   const istTime = useIstClock();
 
+  const inspiredProject = getProjectById(inspiredProjectId);
+  const suggestedService = inspiredProject
+    ? getServiceById(inspiredProject.suggestedServiceId)
+    : null;
+
   useEffect(() => {
-    const onSelect = (e) => setTypes((prev) => (prev.includes(e.detail) ? prev : [...prev, e.detail]));
+    const onSelect = (e) => {
+      const title = e.detail;
+      if (!title) return;
+      setTypes((prev) => (prev.includes(title) ? prev : [...prev, title]));
+    };
     window.addEventListener('select-service', onSelect);
     return () => window.removeEventListener('select-service', onSelect);
   }, []);
+
+  useEffect(() => {
+    if (!focusTriggerKey) return;
+    requestAnimationFrame(() => {
+      if (referenceBoxRef.current) {
+        referenceBoxRef.current.focus({ preventScroll: true });
+      } else {
+        messageInputRef.current?.focus({ preventScroll: true });
+      }
+    });
+  }, [focusTriggerKey]);
 
   useGSAP(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -61,6 +106,7 @@ const Contact = () => {
 
   const toggleType = (t) =>
     setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+
   const update = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const copyEmail = async () => {
@@ -69,16 +115,19 @@ const Contact = () => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.location.href = `mailto:${EMAIL}`;
+      navigateToMailto(`mailto:${EMAIL}`);
     }
   };
 
-  const openMailto = () => {
-    const subject = `Project inquiry${types.length ? ` — ${types.join(', ')}` : ''}${form.name ? ` from ${form.name}` : ''}`;
+  const buildBriefPayload = () => {
+    const fullMessage = formatOutgoingMessage(inspiredProject, form.message);
+    const subject = `Project inquiry${types.length ? ` — ${types.join(', ')}` : ''}${
+      form.name ? ` from ${form.name}` : ''
+    }`;
     const body = [
       'Hi Gaurav,',
       '',
-      form.message,
+      fullMessage,
       '',
       '---',
       `Name: ${form.name}`,
@@ -87,39 +136,93 @@ const Contact = () => {
       `Budget: ${budget || 'Not specified'}`,
       `Timeline: ${timeline || 'Not specified'}`,
     ].join('\n');
-    window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+    return { fullMessage, subject, body };
+  };
+
+  const openMailto = () => {
+    const { subject, body } = buildBriefPayload();
+    navigateToMailto(`mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+  };
+
+  const copyBriefText = async () => {
+    const { body } = buildBriefPayload();
+    try {
+      await navigator.clipboard.writeText(body);
+      setCopyFallbackText('');
+      setBriefCopied(true);
+      setTimeout(() => setBriefCopied(false), 2500);
+    } catch {
+      setBriefCopied(false);
+      setCopyFallbackText(body);
+      requestAnimationFrame(() => {
+        copyFallbackRef.current?.focus();
+        copyFallbackRef.current?.select();
+      });
+    }
   };
 
   const resetForm = () => {
+    submittingRef.current = false;
     setForm({ name: '', email: '', message: '' });
     setTypes([]);
     setBudget('');
     setTimeline('');
     setStatus('idle');
+    setBriefCopied(false);
+    setCopyFallbackText('');
+    onClearInspiredProject?.();
   };
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current || status === 'sending') return;
     if (honeypot.current?.value) return;
+
     if (!isGoogleFormConfigured()) {
       openMailto();
-      setStatus('mailto');
+      setStatus('email-draft');
       return;
     }
+
+    submittingRef.current = true;
     setStatus('sending');
+    setCopyFallbackText('');
+    const { fullMessage } = buildBriefPayload();
+
     try {
-      await submitToGoogleForm({
+      const result = await submitToGoogleForm({
         name: form.name,
         email: form.email,
         projectType: types.join(', ') || 'Not specified',
         budget: budget || 'Not specified',
         timeline: timeline || 'Not specified',
-        message: form.message,
+        message: fullMessage,
       });
-      setStatus('success');
+      setStatus(result?.confirmed ? 'confirmed' : 'unconfirmed');
     } catch {
       setStatus('error');
+    } finally {
+      submittingRef.current = false;
     }
+  };
+
+  const renderStatusText = () => {
+    if (status === 'sending') {
+      return 'Sending your brief…';
+    }
+    if (status === 'unconfirmed') {
+      return 'Submission attempted. Delivery could not be confirmed.';
+    }
+    if (status === 'error') {
+      return 'Submission failed — check your connection, or use Copy brief / Open email draft below.';
+    }
+    if (status === 'email-draft') {
+      return 'Direct form endpoint is unconfigured, so an email draft has been opened for your brief.';
+    }
+    return isGoogleFormConfigured()
+      ? 'Submits to Google Forms. Your draft stays editable below until you start over.'
+      : 'Opens your email client with everything pre-filled.';
   };
 
   return (
@@ -173,16 +276,16 @@ const Contact = () => {
           </div>
 
           <div style={{ display: 'flex', gap: '12px' }}>
-            <a href="https://github.com/Gaurav31U" target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label="GitHub">
+            <a href={PROFILE_INFO.githubUrl} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label="GitHub">
               <FaGithub size={18} aria-hidden="true" />
             </a>
-            <a href="https://linkedin.com/in/gaurav31u" target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label="LinkedIn">
+            <a href={PROFILE_INFO.linkedinUrl} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label="LinkedIn">
               <FaLinkedin size={18} aria-hidden="true" />
             </a>
           </div>
         </aside>
 
-        {status === 'success' ? (
+        {status === 'confirmed' ? (
           <div className="contact-col surface-panel contact-form contact-success" role="status" aria-live="polite">
             <div className="success-icon">
               <CheckCircle2 size={32} aria-hidden="true" />
@@ -281,9 +384,52 @@ const Contact = () => {
               </label>
             </div>
 
+            {/* PF-02: Removable case-study reference + optional suggested service above visitor's own message */}
+            {inspiredProject && (
+              <div
+                ref={referenceBoxRef}
+                tabIndex={-1}
+                data-focus-target="true"
+                className="contact-inspired-box"
+              >
+                <div className="contact-inspired-row">
+                  <span className="contact-inspired-label">
+                    Inspired by <strong>{inspiredProject.title}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="contact-inspired-remove"
+                    onClick={() => {
+                      onClearInspiredProject?.();
+                      requestAnimationFrame(() => messageInputRef.current?.focus());
+                    }}
+                  >
+                    <X size={14} aria-hidden="true" /> Remove reference
+                  </button>
+                </div>
+
+                {suggestedService && (
+                  <div className="contact-inspired-suggestion">
+                    <span>Suggested service:</span>
+                    <button
+                      type="button"
+                      className={`chip ${types.includes(suggestedService.title) ? 'active' : ''}`}
+                      aria-pressed={types.includes(suggestedService.title)}
+                      onClick={() => toggleType(suggestedService.title)}
+                    >
+                      {types.includes(suggestedService.title)
+                        ? `✓ ${suggestedService.title}`
+                        : `+ ${suggestedService.title}`}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             <label className="field" htmlFor="contact-message">
               <span>Project details</span>
               <textarea
+                ref={messageInputRef}
                 id="contact-message"
                 name="message"
                 required
@@ -294,8 +440,13 @@ const Contact = () => {
               />
             </label>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-              <button type="submit" className="btn-action primary" style={{ padding: '12px 26px' }} disabled={status === 'sending'}>
+            <div className="contact-submit-row">
+              <button
+                type="submit"
+                className="btn-action primary"
+                style={{ padding: '12px 26px' }}
+                disabled={status === 'sending'}
+              >
                 {status === 'sending' ? (
                   <>
                     <Loader2 size={16} className="spin" aria-hidden="true" /> Sending…
@@ -306,19 +457,53 @@ const Contact = () => {
                   </>
                 )}
               </button>
-              <span className={`form-hint ${status === 'error' ? 'error' : ''}`} aria-live="polite">
-                {status === 'error' && (
-                  <>
-                    Couldn&apos;t send — check your connection, or email <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
-                  </>
-                )}
-                {status === 'mailto' && 'Your email app should have opened with the brief ready to send.'}
-                {(status === 'idle' || status === 'sending') &&
-                  (isGoogleFormConfigured()
-                    ? 'Delivered straight to my inbox. No sign-up required.'
-                    : 'Opens your email client with everything pre-filled.')}
-              </span>
+
+              {(status === 'unconfirmed' || status === 'error' || status === 'email-draft') && (
+                <button type="button" className="btn-action" onClick={resetForm}>
+                  Start over
+                </button>
+              )}
             </div>
+
+            {/* PF-05: Single polite status region with honest delivery feedback & recovery */}
+            <div
+              className={`contact-status-box ${status === 'error' ? 'is-error' : status === 'unconfirmed' || status === 'email-draft' ? 'is-warn' : ''}`}
+              role="status"
+              aria-live="polite"
+            >
+              <p className="contact-status-msg">
+                {(status === 'error' || status === 'unconfirmed') && (
+                  <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
+                )}
+                <span>{renderStatusText()}</span>
+              </p>
+
+              {(status === 'unconfirmed' || status === 'error' || status === 'email-draft') && (
+                <div className="contact-recovery-actions">
+                  <button type="button" className="btn-action" onClick={copyBriefText}>
+                    {briefCopied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                    <span>{briefCopied ? 'Brief copied' : 'Copy brief'}</span>
+                  </button>
+                  <button type="button" className="btn-action" onClick={openMailto}>
+                    <Mail size={15} aria-hidden="true" /> Open email draft
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {copyFallbackText && (
+              <label className="field" htmlFor="contact-copy-fallback">
+                <span>Clipboard access was blocked — select and copy your brief below</span>
+                <textarea
+                  ref={copyFallbackRef}
+                  id="contact-copy-fallback"
+                  readOnly
+                  rows={6}
+                  value={copyFallbackText}
+                  onFocus={(e) => e.target.select()}
+                />
+              </label>
+            )}
           </form>
         )}
       </div>
@@ -368,7 +553,7 @@ const Contact = () => {
         }
         .contact-copy {
           margin-left: auto;
-          min-height: 36px;
+          min-height: 44px;
           display: inline-flex;
           align-items: center;
           gap: 6px;
@@ -390,7 +575,7 @@ const Contact = () => {
         .contact-form {
           display: flex;
           flex-direction: column;
-          gap: 22px;
+          gap: 20px;
         }
         .contact-form fieldset {
           border: none;
@@ -447,15 +632,89 @@ const Contact = () => {
           border-color: var(--accent-cyan);
           box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
         }
-        .form-hint {
+        .contact-inspired-box {
+          border: 1px solid rgba(34, 211, 238, 0.35);
+          background: rgba(34, 211, 238, 0.06);
+          border-radius: 10px;
+          padding: 12px 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .contact-inspired-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+        .contact-inspired-label {
+          font-size: 0.92rem;
+          color: var(--text-primary);
+        }
+        .contact-inspired-remove {
+          min-height: 44px;
+          padding: 6px 12px;
+          border-radius: 7px;
+          border: 1px solid var(--card-border);
+          background: rgba(255, 255, 255, 0.04);
           color: var(--text-secondary);
-          font-size: 0.84rem;
+          font-family: var(--font-mono);
+          font-size: 0.74rem;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          cursor: pointer;
+          touch-action: manipulation;
         }
-        .form-hint.error {
-          color: #fb7185;
+        .contact-inspired-remove:hover {
+          color: var(--text-primary);
+          border-color: var(--accent-cyan);
         }
-        .form-hint a {
-          color: var(--accent-cyan);
+        .contact-inspired-suggestion {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+          font-family: var(--font-mono);
+          font-size: 0.74rem;
+          color: var(--text-secondary);
+        }
+        .contact-submit-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex-wrap: wrap;
+        }
+        .contact-status-box {
+          border-radius: 10px;
+          padding: 12px 14px;
+          border: 1px solid var(--card-border);
+          background: rgba(255, 255, 255, 0.02);
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        .contact-status-box.is-warn {
+          border-color: rgba(245, 158, 11, 0.45);
+          background: rgba(245, 158, 11, 0.08);
+        }
+        .contact-status-box.is-error {
+          border-color: rgba(251, 113, 133, 0.5);
+          background: rgba(251, 113, 133, 0.09);
+        }
+        .contact-status-msg {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 0.88rem;
+          color: var(--text-primary);
+          line-height: 1.5;
+        }
+        .contact-recovery-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
         }
         .hp-field {
           position: absolute;

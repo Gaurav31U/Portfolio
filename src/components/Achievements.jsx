@@ -3,32 +3,15 @@ import { Target, Trophy, Star } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { MILESTONES } from '../data/profileData';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const achievements = [
-  {
-    metric: '1775',
-    title: 'Codeforces Expert',
-    desc: 'Peak competitive programming rating achieved across rated contests.',
-    icon: Trophy,
-    color: 'var(--accent-green)',
-  },
-  {
-    metric: '#81',
-    title: 'Global Contest Rank',
-    desc: 'Rank 81 in Codeforces Round 1077 (Div. 2) among thousands of contestants.',
-    icon: Star,
-    color: 'var(--accent-cyan)',
-  },
-  {
-    metric: '2000+',
-    title: 'Algorithmic Problems',
-    desc: 'Solved 1,700+ problems on LeetCode and competitive judges with optimal complexity.',
-    icon: Target,
-    color: 'var(--accent-amber)',
-  },
-];
+const ICON_BY_KEY = {
+  trophy: Trophy,
+  star: Star,
+  target: Target,
+};
 
 const Achievements = () => {
   const compRef = useRef(null);
@@ -56,16 +39,16 @@ const Achievements = () => {
       </div>
 
       <div className="ach-grid">
-        {achievements.map((ach) => {
-          const Icon = ach.icon;
+        {MILESTONES.map((ach) => {
+          const Icon = ICON_BY_KEY[ach.iconKey] || Target;
           return (
             <div
-              key={ach.title}
+              key={ach.id}
               className="surface-panel ach-metric-card"
               style={{ padding: '32px', display: 'flex', flexDirection: 'column', gap: '14px', justifyContent: 'space-between' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Icon size={17} color={ach.color} aria-hidden="true" />
+                <Icon size={17} color={ach.accentColor} aria-hidden="true" />
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                   {ach.title}
                 </span>
@@ -75,20 +58,27 @@ const Achievements = () => {
                 className="ach-count tabular-nums"
                 data-value={ach.metric}
                 style={{
-                  fontSize: 'clamp(2.6rem, 4vw, 3.6rem)',
+                  fontSize: 'clamp(2.1rem, 3.6vw, 3.1rem)',
                   fontFamily: 'var(--font-heading)',
                   fontWeight: 800,
                   color: 'var(--text-primary)',
-                  lineHeight: 1.05,
+                  lineHeight: 1.08,
                   letterSpacing: '-0.03em',
                 }}
               >
                 {ach.metric}
               </div>
 
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
-                {ach.desc}
-              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+                  {ach.desc}
+                </p>
+                {ach.sourceNote && (
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    {ach.sourceNote}
+                  </p>
+                )}
+              </div>
             </div>
           );
         })}

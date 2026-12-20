@@ -1,83 +1,120 @@
-import React, { Suspense, lazy, useRef, useState, useEffect, useMemo } from 'react';
-import { ExternalLink, Atom, GitBranch, X, ArrowUpRight, Layers, Lock } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ExternalLink,
+  Atom,
+  GitBranch,
+  X,
+  ArrowUpRight,
+  Layers,
+  Lock,
+  Link2,
+  Check,
+  LayoutGrid,
+  List,
+  Compass,
+} from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { projects } from './projectsData';
-const AbyssLogicLab = lazy(() => import('./AbyssLogicLab'));
+import {
+  ACCESS_FILTER_OPTIONS,
+  PROJECT_DOMAIN_FILTERS,
+  getProjectAccessMeta,
+  projects,
+} from './projectsData';
+import { buildAbsolutePortfolioUrl, projectMatchesFilters } from '../utils/portfolioUrl';
+import ModalDialog from './ModalDialog';
+import CurveCrafterConcept from './CurveCrafterConcept';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const filters = [
-  { id: 'all', label: 'All Work' },
-  { id: 'android', label: 'Android' },
-  { id: 'web', label: 'Web' },
-  { id: 'backend', label: 'Backend' },
-  { id: 'ai', label: 'AI / ML' },
-  { id: 'games', label: 'Games' },
-  { id: '3d', label: '3D / WebGL' },
-  { id: 'systems', label: 'Systems' },
-];
-
-const linkLabel = (link) =>
-  link.includes('play.google.com')
-    ? 'Play Store'
-    : link.includes('amazonaws.com')
-    ? 'Live Demo'
-    : 'View Source';
-
-const isLive = (link) => Boolean(link) && (link.includes('play.google.com') || link.includes('amazonaws.com'));
-
-const ProjectModal = ({ project, onClose, onLaunchLab }) => {
+export const ProjectModal = ({
+  project,
+  filter,
+  accessFilter,
+  openerRef,
+  shouldRestoreFocus,
+  onClose,
+  onLaunchLab,
+  onBuildSimilar,
+}) => {
   const closeRef = useRef(null);
-
-  useEffect(() => {
-    const previouslyFocused = document.activeElement;
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    closeRef.current?.focus();
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-      previouslyFocused?.focus?.();
-    };
-  }, [onClose]);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [fallbackUrl, setFallbackUrl] = useState('');
+  const fallbackInputRef = useRef(null);
 
   const Icon = project.icon;
-  return (
-    <div className="proj-modal-backdrop" onClick={onClose}>
-      <div
-        className="proj-modal surface-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="proj-modal-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button ref={closeRef} type="button" className="proj-modal-close" onClick={onClose} aria-label="Close case study">
-          <X size={20} aria-hidden="true" />
-        </button>
+  const access = getProjectAccessMeta(project);
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '12px', paddingRight: '48px' }}>
-          <div className="proj-icon">{Icon && <Icon size={22} aria-hidden="true" />}</div>
-          <div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--accent-green)' }}>
-              CASE STUDY
+  const handleCopyCaseLink = async () => {
+    const matchesCurrentFilters = projectMatchesFilters(project, filter, accessFilter);
+    const shareUrl = buildAbsolutePortfolioUrl({
+      work: matchesCurrentFilters ? filter : 'all',
+      access: matchesCurrentFilters ? accessFilter : 'all',
+      caseId: project.id,
+      hash: '#projects',
+    });
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setFallbackUrl('');
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2500);
+    } catch {
+      setLinkCopied(false);
+      setFallbackUrl(shareUrl);
+      requestAnimationFrame(() => {
+        fallbackInputRef.current?.focus();
+        fallbackInputRef.current?.select();
+      });
+    }
+  };
+
+  return (
+    <ModalDialog
+      onClose={onClose}
+      labelledBy="proj-modal-title"
+      initialFocusRef={closeRef}
+      openerRef={openerRef}
+      shouldRestoreFocus={shouldRestoreFocus}
+    >
+      <div className="proj-modal surface-panel">
+        <div className="proj-modal-sticky-head">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+            <div className="proj-icon">{Icon && <Icon size={22} aria-hidden="true" />}</div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--accent-green)' }}>
+                CASE STUDY · {access.badge.toUpperCase()}
+              </div>
+              <h3
+                id="proj-modal-title"
+                style={{
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: 'clamp(1.25rem, 2.5vw, 1.65rem)',
+                  fontWeight: 700,
+                  lineHeight: 1.2,
+                }}
+              >
+                {project.title}
+              </h3>
             </div>
-            <h3 id="proj-modal-title" style={{ fontFamily: 'var(--font-heading)', fontSize: '1.65rem', fontWeight: 700, lineHeight: 1.2 }}>
-              {project.title}
-            </h3>
           </div>
+
+          <button
+            ref={closeRef}
+            type="button"
+            className="proj-modal-close"
+            onClick={onClose}
+            aria-label="Close case study"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
 
-        <p style={{ color: '#e2e8f0', fontSize: '1.02rem', margin: '8px 0 18px', lineHeight: 1.6 }}>
+        <p style={{ color: '#e2e8f0', fontSize: '1.02rem', margin: '10px 0 16px', lineHeight: 1.6 }}>
           {project.summary}
         </p>
 
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '22px' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '20px' }}>
           {project.tag.split('/').map((t) => (
             <span key={t} className="tech-tag">
               {t.trim()}
@@ -85,52 +122,181 @@ const ProjectModal = ({ project, onClose, onLaunchLab }) => {
           ))}
         </div>
 
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '10px', letterSpacing: '0.06em' }}>
-          IMPLEMENTATION DETAILS
-        </div>
-        <ul className="proj-modal-list">
-          {project.desc.map((b, i) => (
-            <li key={i}>{b}</li>
-          ))}
-        </ul>
+        {/* PF-06: CurveCrafter interactive SVG concept */}
+        {project.interactiveConcept === 'curvecrafter-road' && <CurveCrafterConcept />}
 
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '26px' }}>
-          {project.link && (
-            <a href={project.link} target="_blank" rel="noopener noreferrer" className="btn-action primary">
-              <ExternalLink size={16} aria-hidden="true" /> {linkLabel(project.link)}
+        {/* PF-08: Pilot Problem / Decision / Evidence story layout for selected projects */}
+        {project.story ? (
+          <div className="story-layout">
+            <div className="story-block">
+              <span className="story-kicker">PROBLEM</span>
+              <p className="story-problem">{project.story.problem}</p>
+            </div>
+
+            <div className="story-block story-block-decision">
+              <span className="story-kicker">ENGINEERING DECISION</span>
+              <p className="story-decision">{project.story.decision}</p>
+            </div>
+
+            {project.story.diagramSteps && (
+              <div className="story-diagram-wrap">
+                <span className="story-kicker">LESSON DELIVERY FLOW</span>
+                <ol className="story-diagram">
+                  {project.story.diagramSteps.map((step, idx) => (
+                    <li
+                      key={step.title}
+                      className={`story-diagram-step ${step.highlight === 'cache' ? 'cache-step' : ''}`}
+                    >
+                      <span className="story-step-index tabular-nums">0{idx + 1}</span>
+                      <div className="story-step-text">
+                        <strong>
+                          {step.title}
+                          {step.highlight === 'cache' && (
+                            <span className="story-cache-badge">LOCAL CACHE</span>
+                          )}
+                        </strong>
+                        <span>{step.detail}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            <div className="story-block">
+              <span className="story-kicker">EVIDENCE &amp; SCOPE</span>
+              <p className="story-evidence">{project.story.evidence}</p>
+            </div>
+
+            <details className="proj-details-disclosure">
+              <summary>Implementation details ({project.desc.length})</summary>
+              <ul className="proj-modal-list" style={{ marginTop: '12px' }}>
+                {project.desc.map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+              </ul>
+            </details>
+          </div>
+        ) : (
+          <>
+            <div
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.72rem',
+                color: 'var(--text-secondary)',
+                marginBottom: '10px',
+                letterSpacing: '0.06em',
+              }}
+            >
+              IMPLEMENTATION DETAILS
+            </div>
+            <ul className="proj-modal-list">
+              {project.desc.map((b, i) => (
+                <li key={i}>{b}</li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <div className="proj-modal-actions">
+          {access.url ? (
+            <a href={access.url} target="_blank" rel="noopener noreferrer" className="btn-action primary">
+              <ExternalLink size={16} aria-hidden="true" /> {access.label}
             </a>
+          ) : (
+            <span className="proj-private-note">
+              <Lock size={14} aria-hidden="true" /> Private repository
+            </span>
           )}
-          {project.title.includes('ABYSS') && (
-            <button type="button" onClick={onLaunchLab} className="btn-action">
-              <Atom size={16} aria-hidden="true" /> Launch 3D Lab
-            </button>
+
+          {project.id === 'abyss' && (
+            <>
+              <button
+                type="button"
+                onClick={() => onLaunchLab?.({ initialTab: 'wave', challengeMode: false })}
+                className="btn-action"
+              >
+                <Atom size={16} aria-hidden="true" /> Launch 3D Lab
+              </button>
+              <button
+                type="button"
+                onClick={() => onLaunchLab?.({ initialTab: 'montecarlo', challengeMode: true })}
+                className="btn-action"
+              >
+                <Compass size={16} aria-hidden="true" /> Estimate π
+              </button>
+            </>
           )}
-          <a href="#contact" onClick={onClose} className="btn-action">
+
+          <button type="button" onClick={handleCopyCaseLink} className="btn-action">
+            {linkCopied ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
+            <span>{linkCopied ? 'Case link copied' : 'Copy case link'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onBuildSimilar?.(project.id)}
+            className="btn-action"
+          >
             Build Something Similar
-          </a>
+          </button>
         </div>
+
+        {fallbackUrl && (
+          <div className="proj-copy-fallback">
+            <label htmlFor="proj-share-url-input">Copy case URL manually:</label>
+            <input
+              ref={fallbackInputRef}
+              id="proj-share-url-input"
+              type="text"
+              readOnly
+              value={fallbackUrl}
+              onFocus={(e) => e.target.select()}
+            />
+          </div>
+        )}
       </div>
-    </div>
+    </ModalDialog>
   );
 };
 
-const Projects = () => {
-  const [labOpen, setLabOpen] = useState(false);
-  const [filter, setFilter] = useState('all');
-  const [selected, setSelected] = useState(null);
+const Projects = ({
+  filter,
+  accessFilter,
+  onFilterChange,
+  onAccessChange,
+  onOpenProject,
+  onLaunchLab,
+}) => {
+  const [manualLayout, setManualLayout] = useState(null);
+  const [isSmallScreen, setIsSmallScreen] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 599px)').matches : false
+  );
+
   const compRef = useRef(null);
   const gridRef = useRef(null);
+  const clearAccessBtnRef = useRef(null);
+  const accessSelectRef = useRef(null);
   const firstRender = useRef(true);
 
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 599px)');
+    const sync = (e) => setIsSmallScreen(e.matches);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const viewMode = manualLayout || (isSmallScreen ? 'list' : 'cards');
+
   const visible = useMemo(
-    () => (filter === 'all' ? projects : projects.filter((p) => p.category.includes(filter))),
-    [filter]
+    () => projects.filter((p) => projectMatchesFilters(p, filter, accessFilter)),
+    [filter, accessFilter]
   );
 
   const counts = useMemo(
     () =>
       Object.fromEntries(
-        filters.map((f) => [
+        PROJECT_DOMAIN_FILTERS.map((f) => [
           f.id,
           f.id === 'all' ? projects.length : projects.filter((p) => p.category.includes(f.id)).length,
         ])
@@ -156,7 +322,10 @@ const Projects = () => {
       firstRender.current = false;
       return;
     }
-    if (!gridRef.current) return;
+    if (!gridRef.current || !gridRef.current.children.length) {
+      ScrollTrigger.refresh();
+      return;
+    }
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       gsap.from(gridRef.current.children, {
         y: 10,
@@ -167,107 +336,247 @@ const Projects = () => {
       });
     }
     ScrollTrigger.refresh();
-  }, [filter]);
+  }, [filter, accessFilter, viewMode]);
+
+  const activeDomainLabel =
+    PROJECT_DOMAIN_FILTERS.find((f) => f.id === filter)?.label || 'All Work';
+  const activeAccessLabel =
+    ACCESS_FILTER_OPTIONS.find((a) => a.id === accessFilter)?.label || 'Any access';
 
   return (
     <section id="projects" className="section" ref={compRef}>
-      <div className="section-header reveal-title-projects" style={{ marginBottom: '2.2rem' }}>
+      <div className="section-header reveal-title-projects" style={{ marginBottom: '2rem' }}>
         <h2 className="section-title">Selected Work</h2>
         <p className="section-lead">
-          Live Play Store releases, interactive 3D labs, games, and systems written from scratch. Open any case study to inspect implementation details.
+          Play Store builds, interactive 3D labs, games, and systems written from scratch. Open any case study to inspect implementation details.
         </p>
       </div>
 
-      <div className="proj-filters" role="tablist" aria-label="Filter projects by domain">
-        {filters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === f.id}
-            className={`chip tabular-nums ${filter === f.id ? 'active' : ''}`}
-            onClick={() => setFilter(f.id)}
-          >
-            {f.label} <span className="chip-count">{counts[f.id]}</span>
-          </button>
-        ))}
+      {/* PF-09: Ordinary pressed filter buttons instead of incomplete tabs */}
+      <div className="proj-controls-stack">
+        <div className="proj-filters" role="group" aria-label="Filter projects by domain">
+          {PROJECT_DOMAIN_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              className={`chip tabular-nums ${filter === f.id ? 'active' : ''}`}
+              onClick={() => onFilterChange(f.id)}
+            >
+              {f.label} <span className="chip-count">{counts[f.id]}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* PF-03 + PF-09: Access filter + single live count + List/Cards view toggle */}
+        <div className="proj-subcontrols">
+          <div className="proj-access-wrap">
+            <label htmlFor="proj-access-select" className="proj-access-label">
+              Access
+            </label>
+            <select
+              ref={accessSelectRef}
+              id="proj-access-select"
+              className="proj-access-select"
+              value={accessFilter}
+              onChange={(e) => onAccessChange(e.target.value)}
+            >
+              {ACCESS_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="proj-meta-and-view">
+            <span className="proj-live-count tabular-nums" role="status" aria-live="polite">
+              {visible.length} of {projects.length} {visible.length === 1 ? 'project' : 'projects'}
+              {filter !== 'all' ? ` · ${activeDomainLabel}` : ''}
+              {accessFilter !== 'all' ? ` · ${activeAccessLabel}` : ''}
+            </span>
+
+            <div className="proj-view-toggle" role="group" aria-label="Project layout">
+              <button
+                type="button"
+                className={`proj-view-btn ${viewMode === 'list' ? 'active' : ''}`}
+                aria-pressed={viewMode === 'list'}
+                onClick={() => setManualLayout('list')}
+              >
+                <List size={14} aria-hidden="true" />
+                <span>List</span>
+              </button>
+              <button
+                type="button"
+                className={`proj-view-btn ${viewMode === 'cards' ? 'active' : ''}`}
+                aria-pressed={viewMode === 'cards'}
+                onClick={() => setManualLayout('cards')}
+              >
+                <LayoutGrid size={14} aria-hidden="true" />
+                <span>Cards</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="proj-grid" ref={gridRef}>
-        {visible.map((proj) => {
-          const Icon = proj.icon;
-          return (
-            <article key={proj.title} className="surface-panel project-card-anim proj-card">
-              <div className="proj-card-top">
-                <div className="proj-icon">{Icon && <Icon size={20} aria-hidden="true" />}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {isLive(proj.link) && (
-                    <span className="proj-live">
-                      <span className="status-dot" aria-hidden="true" /> LIVE
-                    </span>
-                  )}
-                  <span className="proj-branch">
-                    <GitBranch size={12} color="var(--accent-amber)" aria-hidden="true" /> {proj.branch}
-                  </span>
+      {visible.length === 0 ? (
+        <div className="surface-panel proj-empty-state">
+          <p>
+            No {activeDomainLabel === 'All Work' ? '' : `${activeDomainLabel} `}projects match{' '}
+            <strong>{activeAccessLabel}</strong>.
+          </p>
+          {accessFilter !== 'all' && (
+            <button
+              ref={clearAccessBtnRef}
+              type="button"
+              className="btn-action primary"
+              onClick={() => {
+                onAccessChange('all');
+                requestAnimationFrame(() => accessSelectRef.current?.focus());
+              }}
+            >
+              Clear access filter
+            </button>
+          )}
+        </div>
+      ) : viewMode === 'list' ? (
+        <div className="proj-list" ref={gridRef}>
+          {visible.map((proj) => {
+            const access = getProjectAccessMeta(proj);
+            return (
+              <article key={proj.id} className="surface-panel project-card-anim proj-list-row">
+                <div className="proj-list-main">
+                  <div className="proj-list-title-row">
+                    <h3 className="proj-list-title">{proj.title}</h3>
+                    {access.isPublicHighlight && (
+                      <span className="proj-live">{access.badge}</span>
+                    )}
+                  </div>
+                  <p className="proj-list-cap">{proj.shortCapability || proj.summary}</p>
                 </div>
-              </div>
 
-              <h3 className="proj-title">{proj.title}</h3>
-              <p className="proj-summary">{proj.summary}</p>
-
-              <div className="proj-tags">
-                {proj.tag.split('/').map((t) => (
-                  <span key={t} className="tech-tag">
-                    {t.trim()}
-                  </span>
-                ))}
-              </div>
-
-              <div className="proj-card-footer">
-                <button
-                  type="button"
-                  className="proj-open"
-                  onClick={() => setSelected(proj)}
-                >
-                  <Layers size={14} aria-hidden="true" /> Read case study
-                </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {proj.title.includes('ABYSS') && (
+                <div className="proj-list-actions">
+                  {proj.id === 'abyss' && (
                     <button
                       type="button"
                       className="proj-link"
-                      onClick={() => setLabOpen(true)}
+                      onClick={(e) =>
+                        onLaunchLab?.({ initialTab: 'wave', challengeMode: false }, e.currentTarget)
+                      }
                     >
-                      <Atom size={13} aria-hidden="true" /> 3D Lab
+                      <Atom size={14} aria-hidden="true" /> 3D Lab
                     </button>
                   )}
-                  {proj.link ? (
+                  {access.url ? (
                     <a
-                      href={proj.link}
+                      href={access.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="proj-link"
                     >
-                      {linkLabel(proj.link)} <ArrowUpRight size={14} aria-hidden="true" />
+                      {access.label} <ArrowUpRight size={14} aria-hidden="true" />
                     </a>
                   ) : (
                     <span className="proj-link muted">
                       <Lock size={12} aria-hidden="true" /> Private repo
                     </span>
                   )}
+                  <button
+                    type="button"
+                    className="proj-open proj-list-case-btn"
+                    onClick={(e) => onOpenProject(proj.id, e.currentTarget)}
+                  >
+                    <Layers size={14} aria-hidden="true" /> Read case study
+                  </button>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="proj-grid" ref={gridRef}>
+          {visible.map((proj) => {
+            const Icon = proj.icon;
+            const access = getProjectAccessMeta(proj);
+            return (
+              <article key={proj.id} className="surface-panel project-card-anim proj-card">
+                <div className="proj-card-top">
+                  <div className="proj-icon">{Icon && <Icon size={20} aria-hidden="true" />}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    {access.isPublicHighlight && (
+                      <span className="proj-live">{access.badge}</span>
+                    )}
+                    <span className="proj-branch">
+                      <GitBranch size={12} color="var(--accent-amber)" aria-hidden="true" /> {proj.branch}
+                    </span>
+                  </div>
+                </div>
+
+                <h3 className="proj-title">{proj.title}</h3>
+                <p className="proj-summary">{proj.summary}</p>
+
+                <div className="proj-tags">
+                  {proj.tag.split('/').map((t) => (
+                    <span key={t} className="tech-tag">
+                      {t.trim()}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="proj-card-footer">
+                  <button
+                    type="button"
+                    className="proj-open"
+                    onClick={(e) => onOpenProject(proj.id, e.currentTarget)}
+                  >
+                    <Layers size={14} aria-hidden="true" /> Read case study
+                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {proj.id === 'abyss' && (
+                      <button
+                        type="button"
+                        className="proj-link"
+                        onClick={(e) =>
+                          onLaunchLab?.({ initialTab: 'wave', challengeMode: false }, e.currentTarget)
+                        }
+                      >
+                        <Atom size={13} aria-hidden="true" /> 3D Lab
+                      </button>
+                    )}
+                    {access.url ? (
+                      <a
+                        href={access.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="proj-link"
+                      >
+                        {access.label} <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="proj-link muted">
+                        <Lock size={12} aria-hidden="true" /> Private repo
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       <style>{`
+        .proj-controls-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          margin-bottom: 1.75rem;
+        }
         .proj-filters {
           display: flex;
           flex-wrap: wrap;
-          gap: 8px;
-          margin-bottom: 2rem;
+          gap: 6px;
         }
         .chip-count {
           opacity: 0.72;
@@ -275,6 +584,155 @@ const Projects = () => {
           font-size: 0.72rem;
           margin-left: 4px;
         }
+        .proj-subcontrols {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          padding-top: 12px;
+          border-top: 1px solid var(--card-border);
+        }
+        .proj-access-wrap {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+        .proj-access-label {
+          font-family: var(--font-mono);
+          font-size: 0.76rem;
+          color: var(--text-secondary);
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+        .proj-access-select {
+          min-height: 44px;
+          padding: 8px 12px;
+          border-radius: 8px;
+          border: 1px solid var(--card-border);
+          background-color: #0e121a;
+          color: var(--text-primary);
+          font-family: var(--font-heading);
+          font-size: 0.88rem;
+          cursor: pointer;
+        }
+        .proj-access-select option {
+          background-color: #0e121a;
+          color: #f4f7fb;
+        }
+        .proj-meta-and-view {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex-wrap: wrap;
+          margin-left: auto;
+        }
+        .proj-live-count {
+          font-family: var(--font-mono);
+          font-size: 0.78rem;
+          color: var(--text-secondary);
+        }
+        .proj-view-toggle {
+          display: inline-flex;
+          border: 1px solid var(--card-border);
+          border-radius: 8px;
+          overflow: hidden;
+          background: rgba(255, 255, 255, 0.02);
+        }
+        .proj-view-btn {
+          min-height: 44px;
+          padding: 8px 13px;
+          border: none;
+          background: transparent;
+          color: var(--text-secondary);
+          font-family: var(--font-heading);
+          font-size: 0.82rem;
+          font-weight: 600;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          cursor: pointer;
+          touch-action: manipulation;
+        }
+        .proj-view-btn + .proj-view-btn {
+          border-left: 1px solid var(--card-border);
+        }
+        .proj-view-btn.active {
+          background: var(--accent-cyan);
+          color: #05130e;
+          font-weight: 700;
+        }
+        .proj-empty-state {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 14px;
+        }
+        .proj-empty-state p {
+          color: var(--text-secondary);
+          font-size: 0.96rem;
+        }
+        .proj-empty-state strong {
+          color: var(--text-primary);
+        }
+
+        /* Compact List view (PF-03) */
+        .proj-list {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .proj-list-row {
+          padding: 14px 16px !important;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 14px;
+          flex-wrap: wrap;
+        }
+        .proj-list-main {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          min-width: 0;
+          flex: 1 1 260px;
+        }
+        .proj-list-title-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .proj-list-title {
+          font-family: var(--font-heading);
+          font-size: 1.05rem;
+          font-weight: 700;
+          line-height: 1.3;
+          color: var(--text-primary);
+          overflow-wrap: anywhere;
+        }
+        .proj-list-cap {
+          color: var(--text-secondary);
+          font-size: 0.86rem;
+          line-height: 1.45;
+          overflow-wrap: anywhere;
+        }
+        .proj-list-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .proj-list-case-btn {
+          border: 1px solid rgba(34, 211, 238, 0.35);
+          border-radius: 7px;
+          padding: 8px 12px;
+          min-height: 44px;
+          background: rgba(34, 211, 238, 0.08);
+        }
+
+        /* Card Grid view */
         .proj-grid {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -358,8 +816,8 @@ const Projects = () => {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          min-height: 40px;
-          padding: 6px 2px;
+          min-height: 44px;
+          padding: 6px 8px;
           background: none;
           border: none;
           cursor: pointer;
@@ -377,7 +835,7 @@ const Projects = () => {
           display: inline-flex;
           align-items: center;
           gap: 5px;
-          min-height: 38px;
+          min-height: 44px;
           text-decoration: none;
           font-family: var(--font-mono);
           font-size: 0.74rem;
@@ -404,32 +862,29 @@ const Projects = () => {
           background: rgba(255, 255, 255, 0.025);
         }
 
-        .proj-modal-backdrop {
-          position: fixed;
-          inset: 0;
-          z-index: 3000;
-          background: rgba(4, 6, 10, 0.8);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 20px;
-          overscroll-behavior: contain;
-        }
+        /* Case study modal */
         .proj-modal {
           width: 100%;
-          max-width: 760px;
-          max-height: 88vh;
+          max-height: 88dvh;
           overflow-y: auto;
           overscroll-behavior: contain;
-          padding: 36px !important;
+          padding: 0 32px 32px !important;
           background: #0d121a !important;
         }
+        .proj-modal-sticky-head {
+          position: sticky;
+          top: 0;
+          z-index: 3;
+          background: #0d121a;
+          padding: 24px 0 12px;
+          border-bottom: 1px solid var(--card-border);
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 12px;
+        }
         .proj-modal-close {
-          position: absolute;
-          top: 16px;
-          right: 16px;
+          flex-shrink: 0;
           width: 44px;
           height: 44px;
           border-radius: 50%;
@@ -459,31 +914,192 @@ const Projects = () => {
         .proj-modal-list li::marker {
           color: var(--accent-green);
         }
+        .proj-modal-actions {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+          align-items: center;
+          margin-top: 24px;
+        }
+        .proj-private-note {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 44px;
+          padding: 8px 12px;
+          border-radius: 8px;
+          border: 1px solid var(--card-border);
+          font-family: var(--font-mono);
+          font-size: 0.78rem;
+          color: var(--text-secondary);
+        }
+        .proj-copy-fallback {
+          margin-top: 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          font-family: var(--font-mono);
+          font-size: 0.76rem;
+          color: var(--text-secondary);
+        }
+        .proj-copy-fallback input {
+          width: 100%;
+          padding: 10px 12px;
+          border-radius: 8px;
+          border: 1px solid var(--accent-cyan);
+          background: #080c13;
+          color: var(--text-primary);
+          font-family: var(--font-mono);
+          font-size: 0.8rem;
+        }
+
+        /* PF-08: Problem / Decision / Evidence story layout */
+        .story-layout {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+        .story-block {
+          border: 1px solid var(--card-border);
+          background: rgba(255, 255, 255, 0.02);
+          border-radius: 10px;
+          padding: 14px 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .story-block-decision {
+          border-color: rgba(34, 211, 238, 0.42);
+          background: rgba(34, 211, 238, 0.06);
+        }
+        .story-kicker {
+          font-family: var(--font-mono);
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          color: var(--accent-green);
+        }
+        .story-problem,
+        .story-evidence {
+          font-size: 0.94rem;
+          color: #cbd5e1;
+          line-height: 1.55;
+        }
+        .story-decision {
+          font-family: var(--font-heading);
+          font-size: 1.12rem;
+          font-weight: 700;
+          color: var(--text-primary);
+          line-height: 1.45;
+        }
+        .story-diagram-wrap {
+          border: 1px solid var(--card-border);
+          background: rgba(255, 255, 255, 0.02);
+          border-radius: 10px;
+          padding: 14px 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .story-diagram {
+          list-style: none;
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+        }
+        .story-diagram-step {
+          border: 1px solid var(--card-border);
+          background: #080c13;
+          border-radius: 8px;
+          padding: 10px 12px;
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+        }
+        .story-diagram-step.cache-step {
+          border-color: rgba(52, 211, 153, 0.48);
+          background: rgba(16, 185, 129, 0.08);
+        }
+        .story-step-index {
+          font-family: var(--font-mono);
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: var(--accent-cyan);
+          flex-shrink: 0;
+        }
+        .story-step-text {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          min-width: 0;
+        }
+        .story-step-text strong {
+          font-family: var(--font-heading);
+          font-size: 0.88rem;
+          color: var(--text-primary);
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+        }
+        .story-step-text span {
+          font-size: 0.8rem;
+          color: var(--text-secondary);
+          line-height: 1.45;
+        }
+        .story-cache-badge {
+          font-family: var(--font-mono);
+          font-size: 0.65rem;
+          color: #05130e;
+          background: var(--accent-green);
+          padding: 2px 6px;
+          border-radius: 999px;
+        }
+        .proj-details-disclosure {
+          border: 1px solid var(--card-border);
+          border-radius: 10px;
+          padding: 10px 14px;
+          background: rgba(255, 255, 255, 0.015);
+        }
+        .proj-details-disclosure summary {
+          cursor: pointer;
+          font-family: var(--font-mono);
+          font-size: 0.78rem;
+          font-weight: 600;
+          color: var(--accent-cyan);
+          min-height: 36px;
+          display: flex;
+          align-items: center;
+        }
+
+        @media (max-width: 680px) {
+          .story-diagram {
+            grid-template-columns: 1fr;
+          }
+        }
+        @media (max-width: 600px) {
+          .proj-meta-and-view {
+            margin-left: 0;
+            width: 100%;
+            justify-content: space-between;
+          }
+          .proj-filters .chip {
+            padding: 7px 11px;
+            font-size: 0.8rem;
+          }
+        }
         @media (max-width: 480px) {
           .proj-grid {
             grid-template-columns: 1fr;
           }
           .proj-modal {
-            padding: 24px 18px !important;
+            padding: 0 18px 22px !important;
+          }
+          .proj-modal-sticky-head {
+            padding: 18px 0 10px;
           }
         }
       `}</style>
-
-      {selected && (
-        <ProjectModal
-          project={selected}
-          onClose={() => setSelected(null)}
-          onLaunchLab={() => {
-            setSelected(null);
-            setLabOpen(true);
-          }}
-        />
-      )}
-      {labOpen && (
-        <Suspense fallback={null}>
-          <AbyssLogicLab onClose={() => setLabOpen(false)} />
-        </Suspense>
-      )}
     </section>
   );
 };

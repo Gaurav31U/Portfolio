@@ -1,30 +1,17 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { Briefcase, Calendar } from 'lucide-react';
+import { Briefcase, Calendar, FileText } from 'lucide-react';
+import { EXPERIENCES } from '../data/profileData';
+import HiringSummaryModal from './HiringSummaryModal';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const experiences = [
-  {
-    role: 'Software Engineer Intern (Microservices)',
-    company: 'Equal',
-    date: 'July 2025 – Jan 2026',
-    desc: 'Built scalable backend infrastructure including PII encryption with hashed lookups, database-backed semaphore concurrency control for consent creation that reduced database write failures by 15%, and centralized microservice logging pipelines.',
-    techs: ['Java', 'Spring Boot', 'MySQL', 'Redis', 'Docker', 'Microservices'],
-  },
-  {
-    role: 'Product Development Intern',
-    company: '10XR',
-    date: 'June 2024 – July 2024',
-    desc: 'Developed a Ruby on Rails backend with 100+ REST APIs, implementing JWT authentication, Role-Based Access Control (RBAC), Kafka event messaging, and OpenCV pipelines, plus full GitHub Actions CI/CD automation.',
-    techs: ['Ruby on Rails', 'Apache Kafka', 'OpenCV', 'PostgreSQL', 'CI/CD', 'GitHub Actions'],
-  },
-];
-
 const Experience = () => {
   const compRef = useRef(null);
+  const summaryOpenerRef = useRef(null);
+  const [summaryOpen, setSummaryOpen] = useState(false);
 
   useGSAP(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -41,16 +28,37 @@ const Experience = () => {
 
   return (
     <section id="experience" className="section" ref={compRef}>
-      <div className="section-header reveal-title-exp">
-        <h2 className="section-title">Industry Experience</h2>
-        <p className="section-lead">
-          Production engineering internships focused on distributed microservices, reliability, and high-volume APIs.
-        </p>
+      <div className="section-header reveal-title-exp exp-header-row">
+        <div>
+          <h2 className="section-title">Industry Experience</h2>
+          <p className="section-lead" style={{ marginTop: '12px' }}>
+            Production engineering internships focused on distributed microservices, reliability, and high-volume APIs.
+          </p>
+        </div>
+
+        <button
+          ref={summaryOpenerRef}
+          type="button"
+          className="btn-action"
+          onClick={(e) => {
+            summaryOpenerRef.current = e.currentTarget;
+            setSummaryOpen(true);
+          }}
+        >
+          <FileText size={16} aria-hidden="true" /> Hiring summary
+        </button>
       </div>
 
       <div className="exp-grid">
-        {experiences.map((exp) => (
-          <article key={exp.company} className="surface-panel exp-card-item" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {EXPERIENCES.map((exp) => (
+          <article
+            key={exp.id}
+            id={exp.id}
+            tabIndex={-1}
+            data-focus-target="true"
+            className="surface-panel exp-card-item"
+            style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -98,6 +106,23 @@ const Experience = () => {
           </article>
         ))}
       </div>
+
+      {summaryOpen && (
+        <HiringSummaryModal
+          onClose={() => setSummaryOpen(false)}
+          openerRef={summaryOpenerRef}
+        />
+      )}
+
+      <style>{`
+        .exp-header-row {
+          flex-direction: row;
+          justify-content: space-between;
+          align-items: flex-end;
+          flex-wrap: wrap;
+          gap: 16px;
+        }
+      `}</style>
     </section>
   );
 };
